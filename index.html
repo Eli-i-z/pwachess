@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>iPad Chess</title>
+  <meta name="theme-color" content="#1f2421">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Chess">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="home-screen" class="screen menu">
+    <h1>iPad Chess</h1>
+    <p>Two iPads, one 4-digit code.</p>
+    <button id="go-host" class="primary">Host a game</button>
+    <button id="go-join">Join a game</button>
+    <button id="resume" hidden></button>
+  </main>
+
+  <main id="setup-screen" class="screen menu" hidden>
+    <h2>New game</h2>
+    <div id="modes"></div>
+    <div class="mode-group">
+      <h3>You play</h3>
+      <div class="row" id="colors">
+        <button class="choice" data-color="w">White</button>
+        <button class="choice" data-color="random">Random</button>
+        <button class="choice" data-color="b">Black</button>
+      </div>
+    </div>
+    <button id="setup-next" class="primary">Next</button>
+    <button id="setup-back" class="quiet">Back</button>
+  </main>
+
+  <main id="code-screen" class="screen menu" hidden>
+    <h2 id="code-title"></h2>
+    <p id="code-help"></p>
+    <div id="digits" aria-live="polite"></div>
+    <p id="code-error" role="alert"></p>
+    <div id="keys"></div>
+    <button id="code-go" class="primary" disabled></button>
+    <button id="code-back" class="quiet">Back</button>
+  </main>
+
+  <main id="wait-screen" class="screen menu" hidden>
+    <h2>Waiting for the other iPad</h2>
+    <p>On the other iPad, tap <b>Join a game</b> and enter:</p>
+    <div id="wait-code"></div>
+    <p id="wait-mode"></p>
+    <button class="quiet" data-leave>Cancel</button>
+  </main>
+
+  <main id="game-screen" class="screen" hidden>
+    <section class="play">
+      <div class="player"><span id="top-name"></span><output id="top-clock"></output></div>
+      <div id="board"></div>
+      <div class="player"><span id="bottom-name"></span><output id="bottom-clock"></output></div>
+    </section>
+    <aside>
+      <p id="game-info"></p>
+      <p id="status" role="status"></p>
+      <ol id="moves"></ol>
+      <div class="row actions">
+        <button id="draw"></button>
+        <button id="decline">Decline</button>
+        <button id="resign"></button>
+        <button id="rematch" class="primary"></button>
+        <button class="quiet" data-leave>Leave game</button>
+      </div>
+    </aside>
+    <div id="promotion" hidden><div id="promotion-choices"></div></div>
+  </main>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
