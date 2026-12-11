@@ -1,0 +1,7 @@
+// Cloudflare settings: serve this folder as a static site (no server code).
+{
+  "name": "pwachess",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." },
+  "previews": {}
+}
