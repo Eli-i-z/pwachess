@@ -161,16 +161,24 @@ function startHost(saved) {
       return true;
     },
     onGuest() {
-      connected = true;
-      game.resume();
-      publish();
-      enterGame();
+      try {
+        connected = true;
+        game.resume();
+        publish();
+        enterGame();
+      } catch (e) {
+        showProblem(e);
+      }
     },
     onMessage(msg) {
-      const color = other(game.hostColor);
-      if (msg.t === 'move') game.move(color, msg);
-      else game.action(color, msg.t);
-      publish();
+      try {
+        const color = other(game.hostColor);
+        if (msg.t === 'move') game.move(color, msg);
+        else game.action(color, msg.t);
+        publish();
+      } catch (e) {
+        showProblem(e);
+      }
     },
     onClose(lastSeen) {
       connected = false;
@@ -199,38 +207,63 @@ function startGuest(saved) {
   code = saved ? saved.code : entry;
   const token = saved ? saved.token : Math.random().toString(36).slice(2) + Date.now().toString(36);
   $('code-go').disabled = true;
-  $('code-error').textContent = 'Connecting…';
+  const status = (text) => { if (!$('code-screen').hidden) $('code-error').textContent = text; };
+  status('Connecting to the online service…');
   let hello = null;
+  let quiet = null; // fires if the other iPad links up but never sends the game
 
   net = join(code, token, {
+    onStage(stage) {
+      if (stage === 'service') status('Looking for the other iPad…');
+    },
     onOpen() {
       clearInterval(hello);
       const link = net;
       hello = setInterval(() => { if (net === link) link.send({ t: 'hello' }); else clearInterval(hello); }, 400);
       link.send({ t: 'hello' });
       store.set('session', { role: 'guest', code, token });
+      status('Found the other iPad. Waiting for the game…');
+      clearTimeout(quiet);
+      quiet = setTimeout(() => {
+        if (net === link && !connected) status('The other iPad linked up but hasn’t sent the game. Close the app on both iPads, open it again, and try a new code.');
+      }, 10000);
     },
     onMessage(msg) {
       clearInterval(hello);
-      if (msg.t === 'state') {
-        connected = true;
-        const first = $('game-screen').hidden;
-        apply(msg.snapshot);
-        if (first) enterGame();
-      } else if (msg.t === 'full') {
-        leave(false);
-        openCodeScreen('guest');
-        renderEntry('That game already has two players.');
+      try {
+        if (msg.t === 'state') {
+          clearTimeout(quiet);
+          connected = true;
+          const first = $('game-screen').hidden;
+          apply(msg.snapshot);
+          if (first) enterGame();
+        } else if (msg.t === 'full') {
+          leave(false);
+          openCodeScreen('guest');
+          renderEntry('That game already has two players.');
+        }
+      } catch (e) {
+        showProblem(e);
       }
     },
     onClose() { connected = false; render(); },
     onError(type) {
+      clearTimeout(quiet);
       stopNet();
       openCodeScreen('guest');
       entry = code;
       renderEntry(errorText(type));
     },
   });
+}
+
+// Show an unexpected error on screen, so it can be reported instead of failing silently.
+function showProblem(e) {
+  const text = `Something went wrong: ${e?.message || e}`;
+  if (!$('code-screen').hidden) $('code-error').textContent = text;
+  else if (!$('wait-screen').hidden) $('wait-mode').textContent = text;
+  else toast(text, 6000);
+  console.error(e);
 }
 
 function stopNet() {
