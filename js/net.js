@@ -69,7 +69,7 @@ export function host(code, { onReady, onGuest, onMessage, onClose, onError, acce
 }
 
 // Guest: connect to the code, and keep retrying after drops until stopped.
-export function join(code, token, { onOpen, onMessage, onClose, onError }) {
+export function join(code, token, { onStage, onOpen, onMessage, onClose, onError }) {
   let peer = null;
   let conn = null;
   let stopped = false;
@@ -90,6 +90,7 @@ export function join(code, token, { onOpen, onMessage, onClose, onError }) {
     const p = (peer = newPeer());
     timer = setTimeout(() => retry('timeout'), 12000);
     p.on('open', () => {
+      onStage?.('service');
       const c = p.connect(ID_PREFIX + code, { reliable: true, metadata: { token } });
       c.on('open', () => {
         clearTimeout(timer);
