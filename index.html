@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#1f2421">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Chess">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -14,67 +15,308 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main id="home-screen" class="screen menu">
-    <h1>iPad Chess</h1>
-    <p>Two iPads, one 4-digit code.</p>
-    <button id="go-host" class="primary">Host a game</button>
-    <button id="go-join">Join a game</button>
-    <button id="resume" hidden></button>
-  </main>
-
-  <main id="setup-screen" class="screen menu" hidden>
-    <h2>New game</h2>
-    <div id="modes"></div>
-    <div class="mode-group">
-      <h3>You play</h3>
-      <div class="row" id="colors">
-        <button class="choice" data-color="w">White</button>
-        <button class="choice" data-color="random">Random</button>
-        <button class="choice" data-color="b">Black</button>
+  <!-- ===== Tabs ===== -->
+  <main id="tab-play" class="page tab">
+    <header class="title"><h1>Play</h1><p>Pick how you want to play.</p></header>
+    <div class="content">
+      <button id="resume-card" class="card resume" hidden></button>
+      <div class="grid">
+        <button class="card big" data-go="bot-setup">
+          <span class="icon">🤖</span><b>Play the computer</b><small>Seven bots, from first steps to full strength. Works offline.</small>
+        </button>
+        <button class="card big" data-go="local-setup">
+          <span class="icon">👥</span><b>Pass and play</b><small>Two players sharing this iPad, with optional clocks.</small>
+        </button>
+        <button class="card big" data-go="online-home">
+          <span class="icon">📡</span><b>Play online</b><small>Two iPads, one 4-digit code.</small>
+        </button>
       </div>
     </div>
-    <button id="setup-next" class="primary">Next</button>
-    <button id="setup-back" class="quiet">Back</button>
   </main>
 
-  <main id="code-screen" class="screen menu" hidden>
-    <h2 id="code-title"></h2>
-    <p id="code-help"></p>
-    <div id="digits" aria-live="polite"></div>
-    <p id="code-error" role="alert"></p>
-    <div id="keys"></div>
-    <button id="code-go" class="primary" disabled></button>
-    <button id="code-back" class="quiet">Back</button>
-  </main>
-
-  <main id="wait-screen" class="screen menu" hidden>
-    <h2>Waiting for the other iPad</h2>
-    <p>On the other iPad, tap <b>Join a game</b> and enter:</p>
-    <div id="wait-code"></div>
-    <p id="wait-mode"></p>
-    <button class="quiet" data-leave>Cancel</button>
-  </main>
-
-  <main id="game-screen" class="screen" hidden>
-    <section class="play">
-      <div class="player"><span id="top-name"></span><output id="top-clock"></output></div>
-      <div id="board"></div>
-      <div class="player"><span id="bottom-name"></span><output id="bottom-clock"></output></div>
-    </section>
-    <aside>
-      <p id="game-info"></p>
-      <p id="status" role="status"></p>
-      <ol id="moves"></ol>
-      <div class="row actions">
-        <button id="draw"></button>
-        <button id="decline">Decline</button>
-        <button id="resign"></button>
-        <button id="rematch" class="primary"></button>
-        <button class="quiet" data-leave>Leave game</button>
+  <main id="tab-puzzles" class="page tab" hidden>
+    <header class="title"><h1>Puzzles</h1><p>Find the best move. Sharpen your tactics.</p></header>
+    <div class="content">
+      <div class="stats-row" id="puzzle-stats"></div>
+      <div class="grid">
+        <button class="card big accent" id="puzzle-rated"><span class="icon">🧩</span><b>Next puzzle</b><small>Picked for your rating. Solve to climb.</small></button>
+        <button class="card big" id="puzzle-streak"><span class="icon">🔥</span><b>Puzzle streak</b><small>Puzzles get harder until you miss one.</small></button>
+        <button class="card big" id="puzzle-daily"><span class="icon">📅</span><b>Daily puzzle</b><small id="daily-sub">A new one every day.</small></button>
       </div>
-    </aside>
-    <div id="promotion" hidden><div id="promotion-choices"></div></div>
+      <h2 class="section">Practise a theme</h2>
+      <div class="chips" id="puzzle-themes"></div>
+    </div>
   </main>
+
+  <main id="tab-train" class="page tab" hidden>
+    <header class="title"><h1>Learn</h1><p>Drills and tools to get better.</p></header>
+    <div class="content">
+      <div class="stats-row" id="train-stats"></div>
+      <div class="grid">
+        <button class="card" data-go="openings-list"><span class="icon">📖</span><b>Opening trainer</b><small>Learn popular openings move by move.</small></button>
+        <button class="card" data-go="endgames-list"><span class="icon">🏁</span><b>Endgame practice</b><small>Win the key endgames against the computer.</small></button>
+        <button class="card" data-go="coords-screen"><span class="icon">🎯</span><b>Board vision</b><small>Name squares fast. 30-second challenge.</small></button>
+        <button class="card" data-go="games-list"><span class="icon">🔍</span><b>Review my games</b><small>See your mistakes and the better moves.</small></button>
+        <button class="card" data-go="tips-screen"><span class="icon">💡</span><b>Chess tips</b><small>Simple rules of thumb for every stage.</small></button>
+      </div>
+    </div>
+  </main>
+
+  <main id="tab-settings" class="page tab" hidden>
+    <header class="title"><h1>Settings</h1><p>Make it yours.</p></header>
+    <div class="content settings">
+      <div class="preview-wrap"><div id="theme-preview"></div></div>
+      <h2 class="section">App theme</h2>
+      <div class="swatches" id="set-app"></div>
+      <h2 class="section">Board</h2>
+      <div class="swatches" id="set-board"></div>
+      <h2 class="section">Piece colours</h2>
+      <div class="swatches" id="set-pieces"></div>
+      <h2 class="section">Piece style</h2>
+      <div class="segmented" id="set-style"></div>
+      <h2 class="section">Pass and play board</h2>
+      <div class="segmented" id="set-pass"></div>
+      <p class="hint" id="set-pass-hint"></p>
+      <h2 class="section">Options</h2>
+      <div class="list" id="set-toggles"></div>
+      <h2 class="section">About</h2>
+      <div class="list">
+        <p class="list-item">Bots, puzzles and game review run on this iPad and work offline. The puzzles come from games the built-in engine played against itself. Also uses chess.js and PeerJS (licences in the vendor folder).</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===== Play setup pages ===== -->
+  <main id="bot-setup" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-play">‹ Play</button><h2>Play the computer</h2><span></span></nav>
+    <div class="content">
+      <div class="bots" id="bot-list"></div>
+      <h2 class="section">You play</h2>
+      <div class="segmented" id="bot-color"></div>
+      <h2 class="section">Help while playing</h2>
+      <div class="list" id="bot-help"></div>
+      <button class="primary wide" id="bot-start">Start game</button>
+    </div>
+  </main>
+
+  <main id="local-setup" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-play">‹ Play</button><h2>Pass and play</h2><span></span></nav>
+    <div class="content">
+      <h2 class="section">Players</h2>
+      <div class="names">
+        <label><span class="dot w"></span><input id="name-w" maxlength="16" placeholder="White" autocomplete="off"></label>
+        <label><span class="dot b"></span><input id="name-b" maxlength="16" placeholder="Black" autocomplete="off"></label>
+      </div>
+      <h2 class="section">Clock</h2>
+      <div id="local-modes"></div>
+      <h2 class="section">Board</h2>
+      <div class="segmented" id="local-pass"></div>
+      <p class="hint" id="local-pass-hint"></p>
+      <button class="primary wide" id="local-start">Start game</button>
+    </div>
+  </main>
+
+  <!-- Online: the original two-iPad game -->
+  <main id="online-home" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-play">‹ Play</button><h2>Play online</h2><span></span></nav>
+    <div class="content narrow center">
+      <p class="lead">One iPad hosts, the other joins with the same 4-digit code.</p>
+      <button id="go-host" class="primary wide">Host a game</button>
+      <button id="go-join" class="wide">Join a game</button>
+      <button id="resume" class="wide" hidden></button>
+    </div>
+  </main>
+
+  <main id="setup-screen" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="online-home">‹ Back</button><h2>New online game</h2><span></span></nav>
+    <div class="content narrow center">
+      <div id="modes"></div>
+      <div class="mode-group">
+        <h3>You play</h3>
+        <div class="segmented" id="colors">
+          <button class="choice" data-color="w">White</button>
+          <button class="choice" data-color="random">Random</button>
+          <button class="choice" data-color="b">Black</button>
+        </div>
+      </div>
+      <button id="setup-next" class="primary wide">Next</button>
+    </div>
+  </main>
+
+  <main id="code-screen" class="page pushed" hidden>
+    <nav class="bar"><button class="back" id="code-back">‹ Back</button><h2 id="code-title"></h2><span></span></nav>
+    <div class="content narrow center">
+      <p id="code-help"></p>
+      <div id="digits" aria-live="polite"></div>
+      <p id="code-error" role="alert"></p>
+      <div id="keys"></div>
+      <button id="code-go" class="primary wide" disabled></button>
+    </div>
+  </main>
+
+  <main id="wait-screen" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-leave>‹ Cancel</button><h2>Waiting</h2><span></span></nav>
+    <div class="content narrow center">
+      <h2>Waiting for the other iPad</h2>
+      <p>On the other iPad, tap <b>Join a game</b> and enter:</p>
+      <div id="wait-code"></div>
+      <p id="wait-mode"></p>
+    </div>
+  </main>
+
+  <!-- ===== Game ===== -->
+  <main id="game-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" id="game-back">‹ Leave</button><h2 id="game-title"></h2><button class="icon-btn" id="flip" aria-label="Flip board">⇅</button></nav>
+    <div class="game-layout">
+      <section class="play">
+        <div class="player top" id="top-player"><span class="pname"><span class="avatar" id="top-avatar"></span><span id="top-name"></span><span class="took" id="top-took"></span></span><output id="top-clock"></output></div>
+        <div id="board"></div>
+        <div class="player bottom" id="bottom-player"><span class="pname"><span class="avatar" id="bottom-avatar"></span><span id="bottom-name"></span><span class="took" id="bottom-took"></span></span><output id="bottom-clock"></output></div>
+      </section>
+      <aside class="side">
+        <p id="game-info"></p>
+        <p id="opening-name"></p>
+        <p id="status" role="status"></p>
+        <ol id="moves" class="moves"></ol>
+        <div class="actions" id="actions">
+          <button id="hint">💡 Hint</button>
+          <button id="undo">↩︎ Take back</button>
+          <button id="draw"></button>
+          <button id="decline">Decline</button>
+          <button id="resign"></button>
+          <button id="rematch" class="primary"></button>
+          <button id="review-game">🔍 Review game</button>
+          <button class="quiet" id="leave-game">Leave game</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ===== Puzzles ===== -->
+  <main id="puzzle-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" data-go="tab-puzzles">‹ Puzzles</button><h2 id="pz-title">Puzzle</h2><span id="pz-rating" class="badge"></span></nav>
+    <div class="game-layout">
+      <section class="play">
+        <div class="player top"><span id="pz-prompt" class="prompt"></span></div>
+        <div id="pz-board"></div>
+        <div class="player bottom"><span id="pz-themes" class="muted"></span><span id="pz-streak" class="badge"></span></div>
+      </section>
+      <aside class="side">
+        <div id="pz-feedback" class="feedback" role="status"></div>
+        <div class="actions">
+          <button id="pz-hint">💡 Hint</button>
+          <button id="pz-solution">Show solution</button>
+          <button id="pz-retry">↩︎ Try again</button>
+          <button id="pz-next" class="primary">Next puzzle ›</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ===== Learn ===== -->
+  <main id="openings-list" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Opening trainer</h2><span></span></nav>
+    <div class="content">
+      <p class="lead">Pick an opening. You play its moves, and the app answers with the main line.</p>
+      <h2 class="section">Play as White</h2><div class="list" id="openings-w"></div>
+      <h2 class="section">Play as Black</h2><div class="list" id="openings-b"></div>
+    </div>
+  </main>
+
+  <main id="opening-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" data-go="openings-list">‹ Openings</button><h2 id="op-title"></h2><span></span></nav>
+    <div class="game-layout">
+      <section class="play">
+        <div class="player top"><span id="op-prompt" class="prompt"></span></div>
+        <div id="op-board"></div>
+        <div class="player bottom"><span id="op-progress" class="muted"></span></div>
+      </section>
+      <aside class="side">
+        <p id="op-idea" class="muted"></p>
+        <div id="op-feedback" class="feedback" role="status"></div>
+        <ol id="op-moves" class="moves"></ol>
+        <div class="actions">
+          <button id="op-hint">💡 Show move</button>
+          <button id="op-restart">↺ Start over</button>
+          <button id="op-play" class="primary">Play on vs computer</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <main id="endgames-list" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Endgame practice</h2><span></span></nav>
+    <div class="content">
+      <p class="lead">Reach the goal against Atlas. Take-backs and hints are on, so keep trying.</p>
+      <div class="list" id="endgames"></div>
+    </div>
+  </main>
+
+  <main id="coords-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Board vision</h2><span id="co-best" class="badge"></span></nav>
+    <div class="game-layout">
+      <section class="play">
+        <div class="player top"><span id="co-target" class="big-target"></span><output id="co-clock">0:30</output></div>
+        <div id="co-board"></div>
+        <div class="player bottom"><span id="co-score" class="muted"></span></div>
+      </section>
+      <aside class="side">
+        <p class="muted">A square name appears. Tap that square as fast as you can. You have 30 seconds.</p>
+        <div class="segmented" id="co-side"></div>
+        <div id="co-feedback" class="feedback" role="status"></div>
+        <div class="actions"><button id="co-start" class="primary">Start</button></div>
+      </aside>
+    </div>
+  </main>
+
+  <main id="games-list" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>My games</h2><span></span></nav>
+    <div class="content">
+      <p class="lead" id="games-empty">Finished games show up here so you can review them.</p>
+      <div class="list" id="games"></div>
+    </div>
+  </main>
+
+  <main id="review-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" id="review-back">‹ Back</button><h2>Game review</h2><span></span></nav>
+    <div class="game-layout">
+      <section class="play review-play">
+        <div class="evalbar" id="rv-eval"><div></div><span></span></div>
+        <div class="review-board">
+          <div class="player top"><span id="rv-top" class="pname"></span></div>
+          <div id="rv-board"></div>
+          <div class="player bottom"><span id="rv-bottom" class="pname"></span></div>
+        </div>
+      </section>
+      <aside class="side">
+        <div id="rv-summary" class="summary"></div>
+        <div id="rv-comment" class="feedback" role="status"></div>
+        <ol id="rv-moves" class="moves review"></ol>
+        <div class="actions nav-actions">
+          <button id="rv-first" aria-label="First move">⏮</button>
+          <button id="rv-prev" aria-label="Previous move">◀</button>
+          <button id="rv-next" aria-label="Next move">▶</button>
+          <button id="rv-last" aria-label="Last move">⏭</button>
+        </div>
+        <button id="rv-mistake" class="wide">Next mistake ›</button>
+      </aside>
+    </div>
+  </main>
+
+  <main id="tips-screen" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Chess tips</h2><span></span></nav>
+    <div class="content narrow" id="tips"></div>
+  </main>
+
+  <nav id="tabbar" role="tablist">
+    <button data-tab="tab-play" class="on"><svg viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 1 1.6 5.5l1.4 5.5H9l1.4-5.5A3 3 0 0 1 12 2zM8 14h8l1 4H7zm-2 5h12v3H6z"/></svg><span>Play</span></button>
+    <button data-tab="tab-puzzles"><svg viewBox="0 0 24 24"><path d="M10 3a2 2 0 0 1 4 0v2h4a1 1 0 0 1 1 1v4h-2a2 2 0 0 0 0 4h2v4a1 1 0 0 1-1 1h-4v-2a2 2 0 0 0-4 0v2H6a1 1 0 0 1-1-1v-4h2a2 2 0 0 0 0-4H5V6a1 1 0 0 1 1-1h4z"/></svg><span>Puzzles</span></button>
+    <button data-tab="tab-train"><svg viewBox="0 0 24 24"><path d="M12 3 1 9l11 6 9-4.9V17h2V9zM5 13.2v4L12 21l7-3.8v-4L12 17z"/></svg><span>Learn</span></button>
+    <button data-tab="tab-settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm9 4.7v-2.4l-2.4-.6a7 7 0 0 0-.7-1.7l1.3-2.1-1.7-1.7-2.1 1.3a7 7 0 0 0-1.7-.7L13.2 3h-2.4l-.6 2.4a7 7 0 0 0-1.7.7L6.4 4.8 4.7 6.5 6 8.6a7 7 0 0 0-.7 1.7L3 10.8v2.4l2.4.6c.2.6.4 1.2.7 1.7l-1.3 2.1 1.7 1.7 2.1-1.3c.5.3 1.1.5 1.7.7l.6 2.3h2.4l.6-2.4c.6-.2 1.2-.4 1.7-.7l2.1 1.3 1.7-1.7-1.3-2.1c.3-.5.5-1.1.7-1.7z"/></svg><span>Settings</span></button>
+  </nav>
+
+  <div id="sheet" class="sheet" hidden><div class="sheet-card" role="dialog" aria-modal="true"><p id="sheet-text"></p><div class="sheet-actions" id="sheet-actions"></div></div></div>
+  <div id="toast" role="status" hidden></div>
 
   <script src="vendor/peerjs.min.js"></script>
   <script type="module" src="js/app.js"></script>
