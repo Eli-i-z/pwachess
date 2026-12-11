@@ -1,19 +1,21 @@
-// Authoritative game state. Only the hosting iPad runs this.
+// Authoritative game state. The hosting iPad runs this online; local and bot games run it too.
 import { Chess } from '../vendor/chess.js';
 import { modeById } from './modes.js';
 
 const other = (c) => (c === 'w' ? 'b' : 'w');
+const newChess = (fen) => (fen ? new Chess(fen) : new Chess());
 
 export class Game {
-  constructor(modeId, hostColor, now = () => Date.now()) {
+  constructor(modeId, hostColor, now = () => Date.now(), startFen = null) {
     this.mode = modeById(modeId);
     this.hostColor = hostColor;
     this.now = now;
+    this.startFen = startFen;
     this.reset();
   }
 
   reset() {
-    this.chess = new Chess();
+    this.chess = newChess(this.startFen);
     const ms = this.mode.base * 1000;
     this.clocks = { w: ms, b: ms };
     this.turnStarted = null; // null = clock not ticking
@@ -107,8 +109,29 @@ export class Game {
     }
   }
 
+  // Take back moves (local and bot games only).
+  undo(plies = 1) {
+    plies = Math.min(plies, this.ply);
+    if (!plies) return false;
+    this.stop();
+    for (let i = 0; i < plies; i++) this.chess.undo();
+    this.result = null;
+    this.drawOffer = null;
+    this.rematchOffer = null;
+    const h = this.chess.history({ verbose: true });
+    const last = h[h.length - 1];
+    this.lastMove = last ? { from: last.from, to: last.to } : null;
+    this.start();
+    return true;
+  }
+
+  uciHistory() {
+    return this.chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ''));
+  }
+
   snapshot() {
     return {
+      startFen: this.startFen,
       mode: this.mode.id,
       hostColor: this.hostColor,
       fen: this.chess.fen(),
@@ -125,7 +148,7 @@ export class Game {
 
   // Rebuild a saved game (host page was reloaded or closed by iPadOS).
   static restore(s, now) {
-    const g = new Game(s.mode, s.hostColor, now);
+    const g = new Game(s.mode, s.hostColor, now, s.startFen || null);
     for (const san of s.history) g.chess.move(san);
     g.clocks = { ...s.clocks };
     g.lastMove = s.lastMove;
