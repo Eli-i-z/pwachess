@@ -8,6 +8,7 @@ import { stats, saveStats, listGames } from './store.js';
 import { PUZZLES } from './puzzles.js';
 import { BOTS, botById } from './bots.js';
 import { $, esc, go } from './ui.js';
+import { icon, monogram } from './icons.js';
 import { play as sound, playMove } from './sound.js';
 
 const other = (c) => (c === 'w' ? 'b' : 'w');
@@ -21,7 +22,7 @@ function renderOpeningLists() {
   for (const side of ['w', 'b']) {
     $(`openings-${side}`).innerHTML = OPENINGS.filter((o) => o.side === side).map((o) => {
       const n = stats.openings[o.id] || 0;
-      return `<button class="list-item row" data-opening="${o.id}"><span><b>${esc(o.name)}</b><small>${esc(o.moves.split(' ').slice(0, 6).join(' '))}…</small></span>${n ? `<span class="badge good">✓ ${n}</span>` : '<span class="chev">›</span>'}</button>`;
+      return `<button class="list-item row" data-opening="${o.id}"><span><b>${esc(o.name)}</b><small>${esc(o.moves.split(' ').slice(0, 6).join(' '))}…</small></span>${n ? `<span class="badge good">${icon('check')} ${n}</span>` : '<span class="chev">›</span>'}</button>`;
     }).join('');
   }
 }
@@ -45,7 +46,7 @@ function opContinue() {
     stats.openings[op.o.id] = (stats.openings[op.o.id] || 0) + 1;
     saveStats();
     sound('good');
-    setOpFeedback('good', op.mistakes ? `Line complete with ${op.mistakes} slip${op.mistakes > 1 ? 's' : ''}. Run it again to lock it in.` : 'Perfect! You played the whole line. ✓');
+    setOpFeedback('good', op.mistakes ? `Line complete with ${op.mistakes} slip${op.mistakes > 1 ? 's' : ''}. Run it again to lock it in.` : 'Perfect! You played the whole line.');
     $('op-prompt').textContent = 'Line complete';
     $('op-play').hidden = false;
     opBoard.set({ movable: null });
@@ -76,7 +77,7 @@ function opMove(m) {
   const test = new Chess(op.chess.fen());
   const played = test.move(m);
   if (played.san === op.line[op.step]) {
-    setOpFeedback('good', '✓ Book move');
+    setOpFeedback('good', 'Book move');
     opPlay(played.san);
     opContinue();
   } else {
@@ -113,7 +114,7 @@ const setOpFeedback = (kind, text) => { $('op-feedback').className = `feedback $
 function renderEndgames() {
   $('endgames').innerHTML = ENDGAMES.map((e) => {
     const n = stats.endgames[e.id] || 0;
-    return `<button class="list-item row" data-endgame="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.tip)}</small></span>${n ? `<span class="badge good">✓ ${n}</span>` : '<span class="chev">›</span>'}</button>`;
+    return `<button class="list-item row" data-endgame="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.tip)}</small></span>${n ? `<span class="badge good">${icon('check')} ${n}</span>` : '<span class="chev">›</span>'}</button>`;
   }).join('');
 }
 
@@ -157,7 +158,7 @@ function coTick() {
   const best = stats.coordsBest[coSide] || 0;
   const record = co.score > best;
   if (record) { stats.coordsBest[coSide] = co.score; saveStats(); }
-  setCoFeedback(record ? 'good' : '', `Time! You scored ${co.score}${co.misses ? ` with ${co.misses} miss${co.misses > 1 ? 'es' : ''}` : ''}.${record ? ' New best! 🏆' : ''}`);
+  setCoFeedback(record ? 'good' : '', `Time! You scored ${co.score}${co.misses ? ` with ${co.misses} miss${co.misses > 1 ? 'es' : ''}` : ''}.${record ? ' New best!' : ''}`);
   $('co-target').textContent = '';
   $('co-start').hidden = false;
   $('co-start').textContent = 'Play again';
@@ -240,8 +241,9 @@ function renderGames() {
   $('games-empty').hidden = games.length > 0;
   $('games').innerHTML = games.map((g) => {
     const d = new Date(g.date);
-    const icon = g.kind === 'bot' ? (botById(g.botId)?.avatar || '🤖') : g.kind === 'local' ? '👥' : '📡';
-    return `<button class="list-item row" data-game="${g.id}"><span><b>${icon} ${esc(g.white)} vs ${esc(g.black)}</b><small>${esc(resultText(g))} · ${Math.ceil(g.moves.length / 2)} moves · ${d.toLocaleDateString()}</small></span><span class="chev">›</span></button>`;
+    const bot = g.kind === 'bot' && botById(g.botId);
+    const badge = bot ? monogram(bot, 'small') : icon(g.kind === 'local' ? 'users' : 'online');
+    return `<button class="list-item row" data-game="${g.id}"><span><b class="with-icon">${badge} ${esc(g.white)} vs ${esc(g.black)}</b><small>${esc(resultText(g))} · ${Math.ceil(g.moves.length / 2)} moves · ${d.toLocaleDateString()}</small></span><span class="chev">›</span></button>`;
   }).join('');
 }
 

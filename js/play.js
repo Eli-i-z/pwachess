@@ -11,6 +11,7 @@ import { openingFor } from './openings.js';
 import { prefs } from './settings.js';
 import { store, stats, saveStats, archiveGame } from './store.js';
 import { $, esc, go, ask, toast, segmented, keepAwake, goHome, currentPage } from './ui.js';
+import { icon, monogram } from './icons.js';
 import { play as sound, playMove } from './sound.js';
 
 const other = (c) => (c === 'w' ? 'b' : 'w');
@@ -60,7 +61,7 @@ function buildOnlineMenus() {
   markChoices();
 
   $('keys').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'random', 0, 'del']
-    .map((k) => `<button data-key="${k}">${k === 'del' ? '⌫' : k === 'random' ? 'Random' : k}</button>`).join('');
+    .map((k) => `<button data-key="${k}"${k === 'del' ? ' aria-label="Delete"' : ''}>${k === 'del' ? icon('del') : k === 'random' ? 'Random' : k}</button>`).join('');
   $('keys').onclick = (e) => { const k = e.target.closest('[data-key]')?.dataset.key; if (k !== undefined) press(k); };
   document.addEventListener('keydown', (e) => {
     if (currentPage() !== 'code-screen') return;
@@ -287,8 +288,8 @@ function buildLocalMenus() {
       const r = stats.bots[b.id] || { w: 0, d: 0, l: 0 };
       const rec = r.w + r.d + r.l ? `<span class="record">You: ${r.w}W ${r.d}D ${r.l}L</span>` : '';
       return `<button class="bot ${b.id === botChoice ? 'on' : ''}" data-bot="${b.id}">
-        <span class="bot-avatar">${b.avatar}</span>
-        <span class="bot-text"><b>${esc(b.name)}</b><span class="stars" aria-label="Level ${b.level} of 6">${'★'.repeat(b.level)}${'☆'.repeat(6 - b.level)}</span><small>${esc(b.blurb)}</small>${rec}</span>
+        ${monogram(b, 'bot-avatar')}
+        <span class="bot-text"><b>${esc(b.name)}</b><span class="level" role="img" aria-label="Level ${b.level} of 6">${[1, 2, 3, 4, 5, 6].map((n) => `<i class="${n <= b.level ? 'on' : ''}"></i>`).join('')}</span><small>${esc(b.blurb)}</small>${rec}</span>
       </button>`;
     }).join('');
   };
@@ -393,9 +394,9 @@ export function savedLocalSummary() {
   const moves = saved.snapshot.history.length;
   if (saved.kind === 'bot') {
     const b = botById(saved.session.botId);
-    return `${b.avatar} Resume your game with ${b.name} · move ${Math.floor(moves / 2) + 1}`;
+    return `Resume your game with ${b.name} · move ${Math.floor(moves / 2) + 1}`;
   }
-  return `👥 Resume pass and play: ${saved.session.names.w} vs ${saved.session.names.b} · move ${Math.floor(moves / 2) + 1}`;
+  return `Resume pass and play: ${saved.session.names.w} vs ${saved.session.names.b} · move ${Math.floor(moves / 2) + 1}`;
 }
 
 // ================= Shared =================
@@ -435,17 +436,20 @@ function enterGame() {
   maybeBotTurn();
 }
 
+// A small king in a player's colour, for the player bars.
+const king = (color) => pieceSVG(color, 'k');
+
 function players() {
   if (kind === 'bot') {
     const b = botById(session.botId);
     return {
-      [session.humanColor]: { name: 'You', avatar: '🙂' },
-      [other(session.humanColor)]: { name: b.name, avatar: b.avatar },
+      [session.humanColor]: { name: 'You', avatar: king(session.humanColor) },
+      [other(session.humanColor)]: { name: b.name, avatar: monogram(b, 'small') },
     };
   }
-  if (kind === 'local') return { w: { name: session.names.w, avatar: '♔' }, b: { name: session.names.b, avatar: '♚' } };
+  if (kind === 'local') return { w: { name: session.names.w, avatar: king('w') }, b: { name: session.names.b, avatar: king('b') } };
   const me = myColor();
-  return { [me]: { name: 'You', avatar: '🙂' }, [other(me)]: { name: 'Opponent', avatar: '📡' } };
+  return { [me]: { name: 'You', avatar: king(me) }, [other(me)]: { name: 'Opponent', avatar: king(other(me)) } };
 }
 
 function orientation() {
@@ -479,7 +483,7 @@ function render(animate = true) {
   const cap = captured(state.fen);
   for (const [pos, color] of [['top', other(o)], ['bottom', o]]) {
     $(`${pos}-name`).textContent = ps[color].name;
-    $(`${pos}-avatar`).textContent = ps[color].avatar;
+    $(`${pos}-avatar`).innerHTML = ps[color].avatar;
     const lead = color === 'w' ? cap.lead : -cap.lead;
     $(`${pos}-took`).innerHTML = cap.took[color].map((t) => pieceSVG(other(color), t)).join('') + (lead > 0 ? `<em>+${lead}</em>` : '');
     $(`${pos}-player`).classList.toggle('to-move', !over && chess.turn() === color);
@@ -498,7 +502,7 @@ function render(animate = true) {
     $('game-info').textContent = `Code ${code} · ${mode.group} ${mode.label}`;
   }
   const op = !state.startFen ? openingFor(state.history) : null;
-  $('opening-name').textContent = op ? `📖 ${op.name}` : '';
+  $('opening-name').innerHTML = op ? `${icon('book')} ${esc(op.name)}` : '';
 
   const h = state.history;
   let moves = '';
@@ -521,8 +525,8 @@ function statusText(chess, me, over) {
   if (over) {
     if (!over.winner) return `Draw by ${over.reason}.`;
     const youWin = over.winner === me;
-    if (session.endgame && kind === 'bot') return youWin ? `Goal reached! You win by ${over.reason}. 🎉` : `${botById(session.botId).name} wins by ${over.reason}. Take back and try again.`;
-    return `${youWin ? 'You win' : 'You lose'} by ${over.reason}.${youWin ? ' 🎉' : ''}`;
+    if (session.endgame && kind === 'bot') return youWin ? `Goal reached! You win by ${over.reason}.` : `${botById(session.botId).name} wins by ${over.reason}. Take back and try again.`;
+    return `${youWin ? 'You win' : 'You lose'} by ${over.reason}.`;
   }
   if (kind === 'bot' && chess.turn() !== me) return `${botById(session.botId).name} is thinking…`;
   return (chess.turn() === me ? 'Your move.' : "Opponent's move.") + check;
@@ -541,7 +545,7 @@ function renderActions(chess, me, over) {
   show('resign', !over);
   show('rematch', !!over);
   show('review-game', !!over && ply > 1);
-  $('resign').textContent = confirmResign ? 'Tap again to resign' : '🏳️ Resign';
+  $('resign').innerHTML = confirmResign ? 'Tap again to resign' : `${icon('flag')}Resign`;
   if (isOnline()) {
     $('draw').textContent = offered ? 'Accept draw' : state.drawOffer === me ? 'Draw offered' : '½ Offer draw';
     $('draw').disabled = !connected || state.drawOffer === me;
@@ -675,7 +679,7 @@ function onGameOver() {
     if (session.endgame) {
       const g = session.endgame;
       const ok = g.goal === 'win' ? r.winner === session.humanColor : r.winner !== other(session.humanColor);
-      if (ok) { stats.endgames[g.id] = (stats.endgames[g.id] || 0) + 1; saveStats(); toast('Endgame mastered! ✅'); }
+      if (ok) { stats.endgames[g.id] = (stats.endgames[g.id] || 0) + 1; saveStats(); toast('Endgame mastered!'); }
       return;
     }
     const rec = stats.bots[session.botId] || { w: 0, d: 0, l: 0 };

@@ -23,13 +23,13 @@
       <button id="resume-card" class="card resume" hidden></button>
       <div class="grid">
         <button class="card big" data-go="bot-setup">
-          <span class="icon">🤖</span><b>Play the computer</b><small>Seven bots, from first steps to full strength. Works offline.</small>
+          <span class="icon" data-icon="cpu"></span><b>Play the computer</b><small>Seven bots, from first steps to full strength. Works offline.</small>
         </button>
         <button class="card big" data-go="local-setup">
-          <span class="icon">👥</span><b>Pass and play</b><small>Two players sharing this iPad, with optional clocks.</small>
+          <span class="icon" data-icon="users"></span><b>Pass and play</b><small>Two players sharing this iPad, with optional clocks.</small>
         </button>
         <button class="card big" data-go="online-home">
-          <span class="icon">📡</span><b>Play online</b><small>Two iPads, one 4-digit code.</small>
+          <span class="icon" data-icon="online"></span><b>Play online</b><small>Two iPads, one 4-digit code.</small>
         </button>
       </div>
     </div>
@@ -40,9 +40,9 @@
     <div class="content">
       <div class="stats-row" id="puzzle-stats"></div>
       <div class="grid">
-        <button class="card big accent" id="puzzle-rated"><span class="icon">🧩</span><b>Next puzzle</b><small>Picked for your rating. Solve to climb.</small></button>
-        <button class="card big" id="puzzle-streak"><span class="icon">🔥</span><b>Puzzle streak</b><small>Puzzles get harder until you miss one.</small></button>
-        <button class="card big" id="puzzle-daily"><span class="icon">📅</span><b>Daily puzzle</b><small id="daily-sub">A new one every day.</small></button>
+        <button class="card big accent" id="puzzle-rated"><span class="icon" data-icon="puzzle"></span><b>Next puzzle</b><small>Picked for your rating. Solve to climb.</small></button>
+        <button class="card big" id="puzzle-streak"><span class="icon" data-icon="flame"></span><b>Puzzle streak</b><small>Puzzles get harder until you miss one.</small></button>
+        <button class="card big" id="puzzle-daily"><span class="icon" data-icon="calendar"></span><b>Daily puzzle</b><small id="daily-sub">A new one every day.</small></button>
       </div>
       <h2 class="section">Practise a theme</h2>
       <div class="chips" id="puzzle-themes"></div>
@@ -54,11 +54,11 @@
     <div class="content">
       <div class="stats-row" id="train-stats"></div>
       <div class="grid">
-        <button class="card" data-go="openings-list"><span class="icon">📖</span><b>Opening trainer</b><small>Learn popular openings move by move.</small></button>
-        <button class="card" data-go="endgames-list"><span class="icon">🏁</span><b>Endgame practice</b><small>Win the key endgames against the computer.</small></button>
-        <button class="card" data-go="coords-screen"><span class="icon">🎯</span><b>Board vision</b><small>Name squares fast. 30-second challenge.</small></button>
-        <button class="card" data-go="games-list"><span class="icon">🔍</span><b>Review my games</b><small>See your mistakes and the better moves.</small></button>
-        <button class="card" data-go="tips-screen"><span class="icon">💡</span><b>Chess tips</b><small>Simple rules of thumb for every stage.</small></button>
+        <button class="card" data-go="openings-list"><span class="icon" data-icon="book"></span><b>Opening trainer</b><small>Learn popular openings move by move.</small></button>
+        <button class="card" data-go="endgames-list"><span class="icon" data-icon="flag"></span><b>Endgame practice</b><small>Win the key endgames against the computer.</small></button>
+        <button class="card" data-go="coords-screen"><span class="icon" data-icon="target"></span><b>Board vision</b><small>Name squares fast. 30-second challenge.</small></button>
+        <button class="card" data-go="games-list"><span class="icon" data-icon="search"></span><b>Review my games</b><small>See your mistakes and the better moves.</small></button>
+        <button class="card" data-go="tips-screen"><span class="icon" data-icon="bulb"></span><b>Chess tips</b><small>Simple rules of thumb for every stage.</small></button>
       </div>
     </div>
   </main>
@@ -167,7 +167,7 @@
 
   <!-- ===== Game ===== -->
   <main id="game-screen" class="page pushed game" hidden>
-    <nav class="bar"><button class="back" id="game-back">‹ Leave</button><h2 id="game-title"></h2><button class="icon-btn" id="flip" aria-label="Flip board">⇅</button></nav>
+    <nav class="bar"><button class="back" id="game-back">‹ Leave</button><h2 id="game-title"></h2><button class="icon-btn" id="flip" aria-label="Flip board"><span data-icon="flip"></span></button></nav>
     <div class="game-layout">
       <section class="play">
         <div class="player top" id="top-player"><span class="pname"><span class="avatar" id="top-avatar"></span><span id="top-name"></span><span class="took" id="top-took"></span></span><output id="top-clock"></output></div>
@@ -180,13 +180,13 @@
         <p id="status" role="status"></p>
         <ol id="moves" class="moves"></ol>
         <div class="actions" id="actions">
-          <button id="hint">💡 Hint</button>
-          <button id="undo">↩︎ Take back</button>
+          <button id="hint"><span data-icon="bulb"></span>Hint</button>
+          <button id="undo"><span data-icon="undo"></span>Take back</button>
           <button id="draw"></button>
           <button id="decline">Decline</button>
           <button id="resign"></button>
           <button id="rematch" class="primary"></button>
-          <button id="review-game">🔍 Review game</button>
+          <button id="review-game"><span data-icon="search"></span>Review game</button>
           <button class="quiet" id="leave-game">Leave game</button>
         </div>
       </aside>
@@ -205,9 +205,9 @@
       <aside class="side">
         <div id="pz-feedback" class="feedback" role="status"></div>
         <div class="actions">
-          <button id="pz-hint">💡 Hint</button>
+          <button id="pz-hint"><span data-icon="bulb"></span>Hint</button>
           <button id="pz-solution">Show solution</button>
-          <button id="pz-retry">↩︎ Try again</button>
+          <button id="pz-retry"><span data-icon="undo"></span>Try again</button>
           <button id="pz-next" class="primary">Next puzzle ›</button>
         </div>
       </aside>
@@ -237,8 +237,8 @@
         <div id="op-feedback" class="feedback" role="status"></div>
         <ol id="op-moves" class="moves"></ol>
         <div class="actions">
-          <button id="op-hint">💡 Show move</button>
-          <button id="op-restart">↺ Start over</button>
+          <button id="op-hint"><span data-icon="bulb"></span>Show move</button>
+          <button id="op-restart"><span data-icon="restart"></span>Start over</button>
           <button id="op-play" class="primary">Play on vs computer</button>
         </div>
       </aside>
@@ -294,10 +294,10 @@
         <div id="rv-comment" class="feedback" role="status"></div>
         <ol id="rv-moves" class="moves review"></ol>
         <div class="actions nav-actions">
-          <button id="rv-first" aria-label="First move">⏮</button>
-          <button id="rv-prev" aria-label="Previous move">◀</button>
-          <button id="rv-next" aria-label="Next move">▶</button>
-          <button id="rv-last" aria-label="Last move">⏭</button>
+          <button id="rv-first" aria-label="First move"><span data-icon="first"></span></button>
+          <button id="rv-prev" aria-label="Previous move"><span data-icon="prev"></span></button>
+          <button id="rv-next" aria-label="Next move"><span data-icon="next"></span></button>
+          <button id="rv-last" aria-label="Last move"><span data-icon="last"></span></button>
         </div>
         <button id="rv-mistake" class="wide">Next mistake ›</button>
       </aside>

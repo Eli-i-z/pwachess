@@ -4,19 +4,19 @@ import { engine } from './engine/client.js';
 import { bookMoves } from './openings.js';
 
 export const BOTS = [
-  { id: 'pebble', name: 'Pebble', avatar: '🐣', level: 1, blurb: 'Just learned how the pieces move. Leaves things hanging.',
+  { id: 'pebble', name: 'Pebble', color: '#5fb36b', level: 1, blurb: 'Just learned how the pieces move. Leaves things hanging.',
     play: { kind: 'scores', depth: 1, temp: 260, random: 0.3, book: 0 } },
-  { id: 'sprout', name: 'Sprout', avatar: '🌱', level: 2, blurb: 'Knows the basics and grabs free pieces, but misses tricks.',
+  { id: 'sprout', name: 'Sprout', color: '#3f9e7d', level: 2, blurb: 'Knows the basics and grabs free pieces, but misses tricks.',
     play: { kind: 'scores', depth: 2, temp: 110, random: 0.08, book: 0.5 } },
-  { id: 'blaze', name: 'Blaze', avatar: '🔥', level: 3, blurb: 'Loves checks and captures. Attacks first, thinks later.',
+  { id: 'blaze', name: 'Blaze', color: '#e0873a', level: 3, blurb: 'Loves checks and captures. Attacks first, thinks later.',
     play: { kind: 'scores', depth: 2, temp: 45, random: 0, aggressive: true, book: 0.6 } },
-  { id: 'ray', name: 'Rookie Ray', avatar: '🎒', level: 3, blurb: 'A steady club beginner. Plays sensibly, sometimes slips.',
+  { id: 'ray', name: 'Rookie Ray', color: '#4f8fd6', level: 3, blurb: 'A steady club beginner. Plays sensibly, sometimes slips.',
     play: { kind: 'best', depth: 3, noise: 70, book: 0.8 } },
-  { id: 'ivy', name: 'Ivy', avatar: '🦊', level: 4, blurb: 'A sharp club player who spots most tactics.',
+  { id: 'ivy', name: 'Ivy', color: '#d4633f', level: 4, blurb: 'A sharp club player who spots most tactics.',
     play: { kind: 'best', depth: 5, timeMs: 700, noise: 30, book: 1 } },
-  { id: 'atlas', name: 'Atlas', avatar: '🦉', level: 5, blurb: 'Strong and patient. Punishes every mistake.',
+  { id: 'atlas', name: 'Atlas', color: '#7b62c9', level: 5, blurb: 'Strong and patient. Punishes every mistake.',
     play: { kind: 'best', depth: 30, timeMs: 1300, noise: 8, book: 1 } },
-  { id: 'titan', name: 'Titan', avatar: '🐉', level: 6, blurb: 'Full strength, thinks the longest. Good luck!',
+  { id: 'titan', name: 'Titan', color: '#c2404f', level: 6, blurb: 'Full strength, thinks the longest. Good luck!',
     play: { kind: 'best', depth: 40, timeMs: 3000, book: 1 } },
 ];
 
