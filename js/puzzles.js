@@ -3,7 +3,7 @@ import { Chess } from '../vendor/chess.js';
 import { PUZZLES as RAW } from './puzzle-data.js';
 import { Board } from './board.js';
 import { stats, saveStats } from './store.js';
-import { $, esc, go, toast } from './ui.js';
+import { $, esc, go, toast, currentPage } from './ui.js';
 import { play as sound, playMove } from './sound.js';
 
 export const THEMES = [
@@ -179,7 +179,7 @@ function solved() {
     $('pz-streak').textContent = `🔥 ${streak.count}`;
     setFeedback('good', `Solved! Streak: ${streak.count}`);
     buttons();
-    setTimeout(() => { if (pz?.done && streak.on && $('puzzle-screen').hidden === false) nextStreak(); }, 1100);
+    setTimeout(() => { if (pz?.done && streak.on && currentPage() === 'puzzle-screen') nextStreak(); }, 1100);
     return;
   }
   setFeedback('good', clean ? `Solved! 🎉 Rating ${stats.puzzle.rating}${note}` : 'Solved! Try the next one without help.');

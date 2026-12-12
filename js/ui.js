@@ -1,4 +1,6 @@
 // Page navigation, bottom sheets and toasts.
+import { prefs } from './settings.js';
+
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -6,24 +8,92 @@ const showHandlers = {};
 const hideHandlers = {};
 let current = null;
 let lastTab = 'tab-play';
+let trail = [];   // the tab and the pages pushed on top of it, to tell forward from back
+let navToken = 0;
 
 export const currentPage = () => current;
 export const onShow = (id, fn) => { showHandlers[id] = fn; };
 export const onHide = (id, fn) => { hideHandlers[id] = fn; };
 
-export function go(id) {
-  const target = $(id);
+const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+export const screenMotion = () => prefs.transitions !== false && !reducedMotion();
+
+// Which way the screen moves: forward (deeper), back (toward the tab), tab (side to side) or none.
+function direction(from, to, isTab) {
+  if (isTab) {
+    const wasTab = !from || $(from)?.classList.contains('tab');
+    trail = [to];
+    return !from || from === to ? 'none' : wasTab ? 'tab' : 'back';
+  }
+  if (from === to) return 'none';
+  const i = trail.indexOf(to);
+  if (i >= 0) { trail = trail.slice(0, i + 1); return 'back'; }
+  trail.push(to);
+  return 'forward';
+}
+
+// Draws whichever page is current. Safe to run more than once.
+function paint() {
+  const target = $(current);
   if (!target) return;
-  if (current && current !== id) hideHandlers[current]?.();
-  for (const el of document.querySelectorAll('.page')) el.hidden = el.id !== id;
+  for (const el of document.querySelectorAll('.page')) el.hidden = el.id !== current;
   const isTab = target.classList.contains('tab');
-  if (isTab) lastTab = id;
   document.body.classList.toggle('in-tab', isTab);
   document.body.classList.toggle('in-game', target.classList.contains('game'));
   $('tabbar').hidden = !isTab;
   for (const b of document.querySelectorAll('#tabbar [data-tab]')) b.classList.toggle('on', b.dataset.tab === lastTab);
-  current = id;
   window.scrollTo?.(0, 0);
+  // Move lists filled in while their page was hidden can't scroll yet: show the latest move.
+  for (const list of target.querySelectorAll('.moves')) {
+    const cur = list.querySelector('.cur');
+    list.scrollTop = cur ? cur.offsetTop - list.clientHeight / 2 : list.scrollHeight;
+  }
+}
+
+const mainBoard = (page) => page?.querySelector('.board:not(#theme-preview)');
+
+// Slide or fade between pages. Uses the View Transitions API where the browser has it
+// (Safari 18+, Chrome, Edge), and a simpler CSS animation everywhere else.
+function animatePage(dir, fromEl, toEl) {
+  const root = document.documentElement;
+  const token = ++navToken;
+  root.dataset.nav = dir;
+  // Both pages have a board (a game and its review, an opening and the game after it): the board glides across.
+  root.classList.toggle('vt-board', !!(mainBoard(fromEl) && mainBoard(toEl)));
+  const done = () => {
+    if (token !== navToken) return;
+    delete root.dataset.nav;
+    root.classList.remove('vt-board');
+  };
+  if (document.startViewTransition) {
+    try {
+      const t = document.startViewTransition(paint);
+      t.ready.catch(() => {});
+      t.finished.then(done, done);
+      return;
+    } catch { /* fall through to the CSS version */ }
+  }
+  paint();
+  done();
+  toEl.classList.remove('enter-forward', 'enter-back', 'enter-tab');
+  void toEl.offsetWidth;
+  toEl.classList.add(`enter-${dir}`);
+  const clear = () => toEl.classList.remove(`enter-${dir}`);
+  toEl.addEventListener('animationend', clear, { once: true });
+  setTimeout(clear, 600);
+}
+
+export function go(id) {
+  const target = $(id);
+  if (!target) return;
+  const from = current;
+  if (from && from !== id) hideHandlers[from]?.();
+  const isTab = target.classList.contains('tab');
+  const dir = direction(from, id, isTab);
+  if (isTab) lastTab = id;
+  current = id;
+  if (dir !== 'none' && screenMotion()) animatePage(dir, $(from), target);
+  else paint();
   showHandlers[id]?.();
   target.dispatchEvent(new Event('show'));
 }

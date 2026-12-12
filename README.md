@@ -13,6 +13,9 @@ A chess app for the iPad (and any browser) that you add to the Home Screen.
 - **Learn:** an opening trainer (43 openings), endgame practice against the computer, a board-vision
   drill, chess tips, and a review of your past games that shows mistakes and better moves.
 - **Themes:** 10 app colour themes, 16 boards, 8 piece colour sets and 4 piece styles.
+- **Motion:** screens slide in and out like an iPhone app (View Transitions API), lists and cards animate as
+  you scroll (CSS scroll-driven animations), and captures and castling animate on the board. Settings →
+  Screen animations turns the screen and scroll effects off, and the iPad's Reduce Motion setting turns all of it off.
 
 Everything except online play works offline once the app has been opened once.
 
