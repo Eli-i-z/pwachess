@@ -1,6 +1,7 @@
 // App shell: tabs, settings and start-up.
 import { APP_THEMES, BOARD_THEMES, PIECE_COLORS, PIECE_STYLES, prefs, setPref, applyTheme } from './settings.js';
 import { $, esc, go, onShow, segmented } from './ui.js';
+import { icon, fillIcons } from './icons.js';
 import { Board } from './board.js';
 import { pieceSVG } from './pieces.js';
 import { initPlay, resumeLocal, savedLocalSummary, PASS_OPTIONS, passHint } from './play.js';
@@ -9,6 +10,7 @@ import { initTrain, renderTrainStats } from './train.js';
 import { initReview, openReview } from './review.js';
 
 applyTheme();
+fillIcons();
 
 // ---------- navigation ----------
 document.addEventListener('click', (e) => {
@@ -22,7 +24,7 @@ document.addEventListener('click', (e) => {
 function renderPlayTab() {
   const text = savedLocalSummary();
   $('resume-card').hidden = !text;
-  if (text) $('resume-card').innerHTML = `<b>${esc(text)}</b><small>Tap to carry on where you left off.</small>`;
+  if (text) $('resume-card').innerHTML = `<b class="with-icon">${icon('play')} ${esc(text)}</b><small>Tap to carry on where you left off.</small>`;
 }
 $('resume-card').onclick = () => resumeLocal();
 

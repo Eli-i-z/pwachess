@@ -4,6 +4,7 @@ import { Board } from './board.js';
 import { engine } from './engine/client.js';
 import { MATE } from './engine/engine.js';
 import { $, esc, go } from './ui.js';
+import { side } from './icons.js';
 
 const rvBoard = new Board($('rv-board'));
 let rv = null;
@@ -11,7 +12,7 @@ let backTo = 'games-list';
 const cache = new Map();
 
 const LABELS = {
-  best: ['★', 'Best move', 'best'],
+  best: ['', 'Best move', 'best'],
   good: ['', 'Good move', 'good'],
   inaccuracy: ['?!', 'Inaccuracy', 'inacc'],
   mistake: ['?', 'Mistake', 'mistake'],
@@ -43,8 +44,8 @@ export function openReview(g, from) {
   const key = start + g.moves.join(' ');
   rv = { g, fens, moves, idx: moves.length, evals: cache.get(key) || [], key, orientation: g.you || 'w' };
   go('review-screen');
-  $('rv-top').textContent = `${rv.orientation === 'w' ? '⚫ ' + g.black : '⚪ ' + g.white}`;
-  $('rv-bottom').textContent = `${rv.orientation === 'w' ? '⚪ ' + g.white : '⚫ ' + g.black}`;
+  $('rv-top').innerHTML = rv.orientation === 'w' ? `${side('b')} ${esc(g.black)}` : `${side('w')} ${esc(g.white)}`;
+  $('rv-bottom').innerHTML = rv.orientation === 'w' ? `${side('w')} ${esc(g.white)}` : `${side('b')} ${esc(g.black)}`;
   show();
   if (rv.evals.length < fens.length) analyse(rv);
 }
@@ -142,7 +143,7 @@ function show() {
     const row = (c, name) => {
       const s = r.summary[c];
       const acc = s.acc.length ? Math.round(s.acc.reduce((a, b) => a + b, 0) / s.acc.length) : 100;
-      return `<div class="sum-row"><b>${c === 'w' ? '⚪' : '⚫'} ${esc(name)}</b><span class="acc">${acc}%</span><span class="tag inacc">${s.inacc} ?!</span><span class="tag mistake">${s.mistake} ?</span><span class="tag blunder">${s.blunder} ??</span></div>`;
+      return `<div class="sum-row"><b>${side(c)} ${esc(name)}</b><span class="acc">${acc}%</span><span class="tag inacc">${s.inacc} ?!</span><span class="tag mistake">${s.mistake} ?</span><span class="tag blunder">${s.blunder} ??</span></div>`;
     };
     $('rv-summary').innerHTML = `<p class="muted">Accuracy and mistakes</p>${row('w', r.g.white)}${row('b', r.g.black)}`;
   }

@@ -4,6 +4,7 @@ import { PUZZLES as RAW } from './puzzle-data.js';
 import { Board } from './board.js';
 import { stats, saveStats } from './store.js';
 import { $, esc, go, toast, currentPage } from './ui.js';
+import { icon, side } from './icons.js';
 import { play as sound, playMove } from './sound.js';
 
 export const THEMES = [
@@ -72,7 +73,7 @@ function load(p, mode, theme = null) {
   $('pz-title').textContent = mode === 'daily' ? 'Daily puzzle' : mode === 'streak' ? 'Puzzle streak' : theme ? themeName(theme) : 'Puzzle';
   $('pz-rating').textContent = mode === 'streak' ? '' : `Rating ${p.rating}`;
   $('pz-themes').textContent = '';
-  $('pz-streak').textContent = mode === 'streak' ? `🔥 ${streak.count}` : '';
+  $('pz-streak').innerHTML = mode === 'streak' ? `${icon('flame')} ${streak.count}` : '';
   $('pz-prompt').textContent = 'Watch your opponent’s move…';
   setFeedback('', '');
   buttons();
@@ -91,7 +92,7 @@ function playStep() {
 
 function prompt() {
   const name = pz.solver === 'w' ? 'White' : 'Black';
-  $('pz-prompt').textContent = `${pz.solver === 'w' ? '⚪' : '⚫'} Your turn: find the best move for ${name}`;
+  $('pz-prompt').innerHTML = `${side(pz.solver)} Your turn: find the best move for ${name}`;
   board.set({ movable: pz.solver });
 }
 
@@ -150,7 +151,7 @@ function fail() {
       const record = streak.count > stats.puzzle.streakBest;
       stats.puzzle.streakBest = best;
       saveStats();
-      setFeedback('bad', `Streak over: you solved ${streak.count} in a row.${record ? ' New best! 🏆' : ''}`);
+      setFeedback('bad', `Streak over: you solved ${streak.count} in a row.${record ? ' New best!' : ''}`);
       buttons();
       return;
     }
@@ -176,13 +177,13 @@ function solved() {
   $('pz-themes').textContent = pz.p.themes.filter((t) => THEMES.some(([id]) => id === t)).map(themeName).join(' · ');
   if (pz.mode === 'streak') {
     streak.count++;
-    $('pz-streak').textContent = `🔥 ${streak.count}`;
+    $('pz-streak').innerHTML = `${icon('flame')} ${streak.count}`;
     setFeedback('good', `Solved! Streak: ${streak.count}`);
     buttons();
     setTimeout(() => { if (pz?.done && streak.on && currentPage() === 'puzzle-screen') nextStreak(); }, 1100);
     return;
   }
-  setFeedback('good', clean ? `Solved! 🎉 Rating ${stats.puzzle.rating}${note}` : 'Solved! Try the next one without help.');
+  setFeedback('good', clean ? `Solved! Rating ${stats.puzzle.rating}${note}` : 'Solved! Try the next one without help.');
   $('pz-prompt').textContent = 'Puzzle complete';
   buttons();
 }
@@ -258,7 +259,7 @@ export function renderPuzzleTab() {
   $('puzzle-stats').innerHTML = [
     ['Rating', s.rating], ['Solved', s.solved], ['Best streak', s.streakBest],
   ].map(([k, v]) => `<div class="stat"><b>${v}</b><span>${k}</span></div>`).join('');
-  $('daily-sub').textContent = s.dailyDone === todayKey() ? 'Done for today ✓ Tap to see it again.' : 'A new one every day.';
+  $('daily-sub').textContent = s.dailyDone === todayKey() ? 'Done for today. Tap to see it again.' : 'A new one every day.';
   $('puzzle-themes').innerHTML = THEMES.map(([id, name]) => {
     const n = PUZZLES.filter((p) => p.themes.includes(id)).length;
     return n ? `<button class="chip" data-theme="${id}">${esc(name)} <small>${n}</small></button>` : '';
