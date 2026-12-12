@@ -1,6 +1,6 @@
 // Network first (so updates arrive), cache as the offline fallback.
 // Everything the app needs, bots and puzzles included, is cached on install so it works offline.
-const CACHE = 'ipad-chess-v2';
+const CACHE = 'ipad-chess-v3';
 const FILES = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/board.js', 'js/bots.js', 'js/config.js', 'js/endgames.js', 'js/game.js', 'js/modes.js', 'js/net.js',
   'js/openings.js', 'js/pieces.js', 'js/play.js', 'js/puzzles.js', 'js/puzzle-data.js', 'js/review.js',

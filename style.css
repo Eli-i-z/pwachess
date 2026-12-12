@@ -10,7 +10,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
-body { min-height: 100dvh; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); user-select: none; -webkit-user-select: none; overscroll-behavior-y: none; }
+body { min-height: 100dvh; overflow-x: clip; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); user-select: none; -webkit-user-select: none; overscroll-behavior-y: none; }
 h1, h2, h3, p { margin: 0; }
 button { font: inherit; color: inherit; background: var(--card); border: 0; border-radius: 12px; padding: 12px 18px; cursor: pointer; touch-action: manipulation; transition: transform .12s, background-color .2s, opacity .2s; }
 button:active:not(:disabled) { transform: scale(.97); }
@@ -163,7 +163,7 @@ output.running.low { background: var(--bad); color: #fff; }
 #game-info, #opening-name { color: var(--muted); font-size: .9rem; }
 #opening-name:empty { display: none; }
 #status { font-size: 1.2rem; font-weight: 600; min-height: 1.5em; }
-.moves { margin: 0; padding: 10px 10px 10px 44px; height: 180px; overflow-y: auto; background: var(--card); border-radius: 14px; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
+.moves { position: relative; margin: 0; padding: 10px 10px 10px 44px; height: 180px; overflow-y: auto; background: var(--card); border-radius: 14px; font-variant-numeric: tabular-nums; user-select: text; -webkit-user-select: text; }
 .moves li::marker { color: var(--muted); }
 .moves span { display: inline-block; width: 50%; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -264,4 +264,85 @@ output.running.low { background: var(--bad); color: #fff; }
   .card.big { min-height: 120px; }
   .names { grid-template-columns: 1fr; }
 }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+/* ---------- motion ---------- */
+/* Captured pieces shrink and fade as the attacker lands. */
+.piece.taken { z-index: 1; animation: taken .24s .06s ease-in forwards; }
+@keyframes taken { to { opacity: 0; scale: .55; } }
+
+/* Moving between screens, with the View Transitions API (see go() in js/ui.js).
+   Forward slides the new screen in from the right, like iOS; back slides it away again;
+   tabs cross-fade with the tab bar held still. */
+::view-transition-old(root), ::view-transition-new(root) {
+  animation-duration: .34s; animation-timing-function: cubic-bezier(.22, .8, .24, 1); mix-blend-mode: normal;
+}
+html[data-nav="forward"]::view-transition-old(root) { animation-name: vt-push-away; }
+html[data-nav="forward"]::view-transition-new(root) { animation-name: vt-slide-in; box-shadow: -10px 0 30px rgb(0 0 0 / .25); }
+html[data-nav="back"]::view-transition-old(root) { animation-name: vt-slide-out; z-index: 1; box-shadow: -10px 0 30px rgb(0 0 0 / .25); }
+html[data-nav="back"]::view-transition-new(root) { animation-name: vt-come-back; }
+html[data-nav="tab"]::view-transition-old(root) { animation: .16s ease-out both vt-fade-out; }
+html[data-nav="tab"]::view-transition-new(root) { animation: .28s ease-out both vt-rise-in; }
+html[data-nav="tab"] #tabbar { view-transition-name: tabbar; }
+html.vt-board .page .board { view-transition-name: board; }
+::view-transition-group(board) { animation-duration: .34s; animation-timing-function: cubic-bezier(.22, .8, .24, 1); }
+@keyframes vt-slide-in { from { transform: translateX(100%); } }
+@keyframes vt-slide-out { to { transform: translateX(100%); } }
+@keyframes vt-push-away { to { transform: translateX(-25%); opacity: .55; } }
+@keyframes vt-come-back { from { transform: translateX(-25%); opacity: .55; } }
+@keyframes vt-fade-out { to { opacity: 0; } }
+@keyframes vt-rise-in { from { opacity: 0; transform: translateY(10px); } }
+
+/* The same idea for browsers without view transitions (older iPads). */
+.page.enter-forward { animation: page-in-forward .3s cubic-bezier(.22, .8, .24, 1) both; }
+.page.enter-back { animation: page-in-back .3s cubic-bezier(.22, .8, .24, 1) both; }
+.page.enter-tab { animation: vt-rise-in .26s ease-out both; }
+@keyframes page-in-forward { from { opacity: 0; transform: translateX(40px); } }
+@keyframes page-in-back { from { opacity: 0; transform: translateX(-40px); } }
+
+/* Scroll-driven animations: tied to scrolling, no JavaScript. Browsers without them skip this block.
+   Firefox wants a non-zero duration, so each has 1ms, and animation-timeline comes after the shorthand. */
+#scroll-progress { display: none; }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* A thin bar that fills as you scroll a long screen (Settings, the opening list, tips, your games). */
+    :root:not(.calm) #scroll-progress {
+      display: block; position: fixed; left: 0; right: 0; top: var(--safe-t); height: 3px; z-index: 15; pointer-events: none;
+      background: var(--accent); transform-origin: left; transform: scaleX(0);
+      animation: scroll-fill 1ms linear both; animation-timeline: scroll(root);
+    }
+    :root:not(.calm) body:not(.in-tab) #scroll-progress { top: calc(var(--safe-t) + var(--nav) - 2px); }
+    :root:not(.calm) body.in-game #scroll-progress { display: none; }
+
+    /* Move lists: each move fades in as it scrolls into the list, and dims as it scrolls out of the top,
+       so the moves in the middle of the list stand out. */
+    :root:not(.calm) .moves li {
+      animation: move-in 1ms linear both, move-out 1ms linear both;
+      animation-timeline: view(), view();
+      animation-range: entry 0% entry 100%, exit 0% exit 100%;
+    }
+
+    /* Big page titles shrink away as you scroll past them. */
+    :root:not(.calm) .page .title {
+      transform-origin: left center;
+      animation: title-away 1ms linear both; animation-timeline: view(); animation-range: exit 0% exit 100%;
+    }
+
+    /* Cards, lists and settings rise into place as they scroll into view.
+       On tab pages the end edge sits above the tab bar, so you see it happen. */
+    :root:not(.calm) :is(.card, .list, .stat, .chip, .swatch, .bot, .segmented, .section, .preview-wrap) {
+      animation: rise 1ms linear both; animation-timeline: view(); animation-range: entry 0% entry 80%;
+    }
+    :root:not(.calm) .page.tab :is(.card, .list, .stat, .chip, .swatch, .bot, .segmented, .section, .preview-wrap) {
+      animation-timeline: view(block 0px calc(var(--tab) + var(--safe-b)));
+    }
+  }
+}
+@keyframes scroll-fill { to { transform: scaleX(1); } }
+@keyframes move-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes move-out { to { filter: opacity(.3); } }
+@keyframes title-away { to { opacity: 0; transform: translateY(35%) scale(.92); } }
+@keyframes rise { from { opacity: 0; translate: 0 28px; scale: .97; } }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

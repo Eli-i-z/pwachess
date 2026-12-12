@@ -10,7 +10,7 @@ import { engine } from './engine/client.js';
 import { openingFor } from './openings.js';
 import { prefs } from './settings.js';
 import { store, stats, saveStats, archiveGame } from './store.js';
-import { $, esc, go, ask, toast, segmented, keepAwake, goHome } from './ui.js';
+import { $, esc, go, ask, toast, segmented, keepAwake, goHome, currentPage } from './ui.js';
 import { play as sound, playMove } from './sound.js';
 
 const other = (c) => (c === 'w' ? 'b' : 'w');
@@ -63,7 +63,7 @@ function buildOnlineMenus() {
     .map((k) => `<button data-key="${k}">${k === 'del' ? '⌫' : k === 'random' ? 'Random' : k}</button>`).join('');
   $('keys').onclick = (e) => { const k = e.target.closest('[data-key]')?.dataset.key; if (k !== undefined) press(k); };
   document.addEventListener('keydown', (e) => {
-    if ($('code-screen').hidden) return;
+    if (currentPage() !== 'code-screen') return;
     if (/^\d$/.test(e.key)) press(e.key);
     else if (e.key === 'Backspace') press('del');
   });
@@ -207,7 +207,7 @@ function startGuest(saved) {
   code = saved ? saved.code : entry;
   const token = saved ? saved.token : Math.random().toString(36).slice(2) + Date.now().toString(36);
   $('code-go').disabled = true;
-  const status = (text) => { if (!$('code-screen').hidden) $('code-error').textContent = text; };
+  const status = (text) => { if (currentPage() === 'code-screen') $('code-error').textContent = text; };
   status('Connecting to the online service…');
   let hello = null;
   let quiet = null; // fires if the other iPad links up but never sends the game
@@ -234,7 +234,7 @@ function startGuest(saved) {
         if (msg.t === 'state') {
           clearTimeout(quiet);
           connected = true;
-          const first = $('game-screen').hidden;
+          const first = currentPage() !== 'game-screen';
           apply(msg.snapshot);
           if (first) enterGame();
         } else if (msg.t === 'full') {
@@ -260,8 +260,8 @@ function startGuest(saved) {
 // Show an unexpected error on screen, so it can be reported instead of failing silently.
 function showProblem(e) {
   const text = `Something went wrong: ${e?.message || e}`;
-  if (!$('code-screen').hidden) $('code-error').textContent = text;
-  else if (!$('wait-screen').hidden) $('wait-mode').textContent = text;
+  if (currentPage() === 'code-screen') $('code-error').textContent = text;
+  else if (currentPage() === 'wait-screen') $('wait-mode').textContent = text;
   else toast(text, 6000);
   console.error(e);
 }
@@ -424,7 +424,7 @@ function apply(snapshot) {
     }
   }
   if (snapshot.result && !prev?.result) onGameOver();
-  if (!$('game-screen').hidden) render(moved);
+  if (currentPage() === 'game-screen') render(moved);
   maybeBotTurn();
 }
 
@@ -786,10 +786,10 @@ export function initPlay({ openReview }) {
   // Host referees online clocks; local games run their own.
   setInterval(() => {
     if (game && (kind === 'host' ? net : kind === 'local') && game.checkFlag()) publish();
-    if (!$('game-screen').hidden) renderClocks();
+    if (currentPage() === 'game-screen') renderClocks();
   }, 100);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && !$('game-screen').hidden) keepAwake();
+    if (document.visibilityState === 'visible' && currentPage() === 'game-screen') keepAwake();
   });
 }
 

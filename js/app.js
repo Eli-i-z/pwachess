@@ -62,6 +62,7 @@ function buildSettings() {
     ['legal', 'Legal move dots', 'Show where a piece can go'],
     ['lastMove', 'Highlight last move', 'Colour the squares of the last move'],
     ['animate', 'Animate moves', 'Slide pieces into place'],
+    ['transitions', 'Screen animations', 'Slide between screens and fade lists as you scroll'],
     ['sound', 'Sounds', 'Move, capture and check sounds'],
     ['autoQueen', 'Always promote to a queen', 'Skip the promotion picker'],
   ];

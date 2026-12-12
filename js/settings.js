@@ -60,6 +60,7 @@ const DEFAULTS = {
   legal: true,
   lastMove: true,
   animate: true,
+  transitions: true,
   sound: true,
   autoQueen: false,
   passOrientation: 'rotate', // 'rotate' | 'facing' | 'fixed'
@@ -90,5 +91,6 @@ export function applyTheme() {
   set('--pw-fill', pc.w[0]); set('--pw-line', pc.w[1]);
   set('--pb-fill', pc.b[0]); set('--pb-line', pc.b[1]);
   root.classList.toggle('no-coords', !prefs.coords);
+  root.classList.toggle('calm', prefs.transitions === false);
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
 }

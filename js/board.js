@@ -71,9 +71,18 @@ export class Board {
           f === 0 ? `<i class="rank">${ranks[r]}</i>` : ''}${r === 7 ? `<i class="file">${files[f]}</i>` : ''}</button>`;
       }
     }
+    // The piece that was on the target square before this move, so a capture can fade out.
+    const slide = animate && prefs.animate && lastMove;
+    // Only when the board on screen is the position just before this move (its piece still stands on the from-square).
+    const before = (sq) => this.squaresEl.querySelector(`[data-sq="${sq}"] .piece`);
+    const side = (el) => (el?.classList.contains('w') ? 'w' : el?.classList.contains('b') ? 'b' : null);
+    const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let victim = slide && !reduced ? before(lastMove.to) : null;
+    const mover = slide ? side(before(lastMove.from)) : null;
+    if (!mover || side(victim) === mover) victim = null;
     this.squaresEl.innerHTML = html;
     this.drawArrows();
-    if (animate && prefs.animate && lastMove) this.animate(lastMove);
+    if (slide) this.animate(lastMove, victim);
   }
 
   coords(sq) {
@@ -81,18 +90,35 @@ export class Board {
     return this.s.orientation === 'w' ? [f, 7 - r] : [7 - f, r];
   }
 
-  animate({ from, to }) {
-    const el = this.squaresEl.querySelector(`[data-sq="${to}"] .piece`);
+  animate({ from, to }, victim = null) {
+    const el = this.slide(from, to);
     if (!el) return;
+    // Castling: the rook slides across too.
+    const kingSide = { g1: ['h1', 'f1'], g8: ['h8', 'f8'], c1: ['a1', 'd1'], c8: ['a8', 'd8'] }[to];
+    if (kingSide && from[0] === 'e' && el.parentNode.getAttribute('aria-label').endsWith('king')) this.slide(...kingSide);
+    // Capture: the taken piece shrinks and fades as the attacker lands on it.
+    if (victim && !victim.classList.contains(el.classList.contains('w') ? 'w' : 'b') && el.parentNode) {
+      victim.classList.add('taken');
+      victim.style.cssText = '';
+      el.parentNode.insertBefore(victim, el);
+      setTimeout(() => victim.remove(), 450);
+    }
+  }
+
+  slide(from, to) {
+    const el = this.squaresEl.querySelector(`[data-sq="${to}"] .piece`);
+    if (!el) return null;
     const [fx, fy] = this.coords(from), [tx, ty] = this.coords(to);
     const k = 100 / 0.92;
+    // The translate property (not transform) keeps rotated pieces in face-to-face mode turned while they slide.
     el.style.transition = 'none';
-    el.style.transform = `translate(${(fx - tx) * k}%, ${(fy - ty) * k}%)`;
+    el.style.translate = `${(fx - tx) * k}% ${(fy - ty) * k}%`;
     el.style.zIndex = 5;
     void el.getBoundingClientRect();
-    el.style.transition = 'transform .18s ease-out';
-    el.style.transform = '';
-    setTimeout(() => { el.style.zIndex = ''; }, 200);
+    el.style.transition = 'translate .2s cubic-bezier(.25, .8, .3, 1)';
+    el.style.translate = '0 0';
+    setTimeout(() => { el.style.zIndex = ''; }, 220);
+    return el;
   }
 
   drawArrows() {
