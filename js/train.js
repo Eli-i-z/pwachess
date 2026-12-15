@@ -242,10 +242,13 @@ function renderGames() {
   $('games').innerHTML = games.map((g) => {
     const d = new Date(g.date);
     const bot = g.kind === 'bot' && botById(g.botId);
-    const badge = bot ? monogram(bot, 'small') : icon(g.kind === 'local' ? 'users' : 'online');
-    return `<button class="list-item row" data-game="${g.id}"><span><b class="with-icon">${badge} ${esc(g.white)} vs ${esc(g.black)}</b><small>${esc(resultText(g))} · ${Math.ceil(g.moves.length / 2)} moves · ${d.toLocaleDateString()}</small></span><span class="chev">›</span></button>`;
+    const badge = bot ? monogram(bot, 'small') : icon({ local: 'users', import: 'upload', lesson: 'path' }[g.kind] || 'online');
+    const extra = [g.kind === 'import' ? (g.event ? `Imported · ${g.event}` : 'Imported') : '', g.round > 1 ? `Rematch, game ${g.round}` : ''].filter(Boolean).join(' · ');
+    return `<button class="list-item row" data-game="${g.id}"><span><b class="with-icon">${badge} ${esc(g.white)} vs ${esc(g.black)}</b><small>${esc(resultText(g))} · ${Math.ceil(g.moves.length / 2)} moves · ${d.toLocaleDateString()}${extra ? ` · ${esc(extra)}` : ''}</small></span><span class="chev">›</span></button>`;
   }).join('');
 }
+
+export { renderGames };
 
 export function renderTrainStats() {
   const wins = Object.values(stats.bots).reduce((a, r) => a + r.w, 0);

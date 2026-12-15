@@ -14,6 +14,7 @@ const DEFAULT_STATS = {
   coordsBest: { w: 0, b: 0 },
   openings: {},
   endgames: {},
+  lessons: {}, // lesson id -> stars earned (1-3)
 };
 
 export const stats = (() => {
@@ -28,10 +29,17 @@ export const stats = (() => {
 export const saveStats = () => store.set('stats', stats);
 
 // Finished games, newest first, for review.
-const MAX_GAMES = 40;
+const MAX_GAMES = 100;
+let idSeq = 0;
 export function archiveGame(g) {
   const games = store.get('games') || [];
-  games.unshift({ id: Date.now().toString(36), date: Date.now(), ...g });
+  const game = { id: Date.now().toString(36) + (idSeq++).toString(36), date: Date.now(), ...g };
+  games.unshift(game);
+  games.sort((a, b) => b.date - a.date);
   store.set('games', games.slice(0, MAX_GAMES));
+  return game;
+}
+export function deleteGame(id) {
+  store.set('games', (store.get('games') || []).filter((g) => g.id !== id));
 }
 export const listGames = () => store.get('games') || [];
