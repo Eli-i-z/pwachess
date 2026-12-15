@@ -13,8 +13,10 @@ A chess app for the iPad (and any browser) that you add to the Home Screen.
   and moves travel directly between them over WebRTC.
 - **Puzzles:** rated puzzles that adapt to you, a puzzle streak, a daily puzzle and puzzles by theme
   (mates, forks, free pieces, promotion, endgames and more).
-- **Learn:** a lessons path (22 lessons in 5 units, from how the pieces move to tactics and endgames, each
-  unlocking the next), an opening trainer (43 openings), endgame practice against the computer, a
+- **Learn:** a lessons path in three tiers (Beginner, 22 lessons; Intermediate, 12; Advanced, 12), each its
+  own path where every lesson unlocks the next. It runs from how the pieces move up to overloading,
+  the Greek gift, the Lucena and Philidor positions and outposts, with board puzzles and quick quizzes
+  that explain every answer. An opening trainer (43 openings), endgame practice against the computer, a
   board-vision drill, chess tips, and a board editor to set up any position and play or analyse it.
 - **Game review:** book, best, excellent, good, inaccuracy, mistake and blunder labels with a reason for
   each mistake, an eval graph, the engine's best line, "find a better move" retries, play on from any

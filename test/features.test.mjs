@@ -13,7 +13,7 @@ import { classifyMove, whiteCp, fmt } from '../js/evaluation.js';
 import { MATE } from '../js/engine/engine.js';
 import { START, parseFen, buildFen, checkPosition } from '../js/position.js';
 import { PIXEL_ART, PIECE_SET_IDS, pieceSVG } from '../js/pieces.js';
-import { LESSONS } from '../js/lessons-data.js';
+import { LESSONS, TIERS, tierLessons } from '../js/lessons-data.js';
 
 test('clock presets have unique ids, and custom clocks round-trip through their id', () => {
   assert.equal(new Set(MODES.map((m) => m.id)).size, MODES.length);
@@ -154,6 +154,21 @@ test('every lesson step can be completed', () => {
         if (st.goal === 'mate') assert.ok(g.isCheckmate(), `${tag}: solution is not mate`);
         for (const a of st.accept || []) assert.ok(new Chess(st.fen).move({ from: a.slice(0, 2), to: a.slice(2, 4) }), `${tag}: ${a}`);
       }
+      if (st.type === 'quiz') {
+        assert.ok(st.options.length >= 2, `${tag}: a quiz needs choices`);
+        assert.equal(st.options.filter((o) => o.ok).length, 1, `${tag}: exactly one right answer`);
+        for (const o of st.options) assert.ok(o.text && o.why, `${tag}: every answer explains itself`);
+      }
+      assert.ok(['info', 'stars', 'move', 'quiz'].includes(st.type), `${tag}: unknown step type`);
     });
   }
+});
+
+test('the lessons path has three tiers that each hold a full path', () => {
+  assert.deepEqual(TIERS.map((t) => t.id), ['beginner', 'intermediate', 'advanced']);
+  for (const t of TIERS) {
+    assert.ok(t.units.length >= 4, `${t.id} has at least four units`);
+    assert.ok(tierLessons(t.id).length >= 12, `${t.id} has at least twelve lessons`);
+  }
+  assert.equal(LESSONS.length, TIERS.reduce((n, t) => n + tierLessons(t.id).length, 0));
 });
