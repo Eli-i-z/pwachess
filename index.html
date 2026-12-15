@@ -53,7 +53,7 @@
     <header class="title"><h1>Learn</h1><p>Drills and tools to get better.</p></header>
     <div class="content">
       <div class="stats-row" id="train-stats"></div>
-      <button class="card big path-card" data-go="lessons-path"><span class="icon" data-icon="path"></span><b>Lessons path</b><small id="lessons-progress">Step-by-step lessons, from how the pieces move to winning tactics.</small></button>
+      <button class="card big path-card" data-go="lessons-path"><span class="icon" data-icon="path"></span><b>Lessons path</b><small id="lessons-progress">Three tiers of step-by-step lessons, from how the pieces move to master-level endgames.</small></button>
       <div class="grid">
         <button class="card" data-go="openings-list"><span class="icon" data-icon="book"></span><b>Opening trainer</b><small>Learn popular openings move by move.</small></button>
         <button class="card" data-go="endgames-list"><span class="icon" data-icon="flag"></span><b>Endgame practice</b><small>Win the key endgames against the computer.</small></button>
@@ -370,6 +370,7 @@
   <main id="lessons-path" class="page pushed" hidden>
     <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Lessons path</h2><span></span></nav>
     <div class="content narrow">
+      <div class="segmented tiers" id="lessons-tiers" role="group" aria-label="Lesson tier"></div>
       <p class="lead" id="lessons-summary"></p>
       <div id="lessons-units"></div>
     </div>
@@ -385,6 +386,7 @@
       </section>
       <aside class="side">
         <p id="ls-text" class="lesson-text"></p>
+        <div id="ls-choices" class="choices" hidden></div>
         <div id="ls-feedback" class="feedback" role="status"></div>
         <div class="actions">
           <button id="ls-hint"><span data-icon="bulb"></span>Show me</button>

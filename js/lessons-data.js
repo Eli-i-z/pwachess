@@ -3,10 +3,15 @@
 //   info  - text (and a position to look at); tap Next.
 //   stars - move the one piece around the board to collect every star. The other side never moves.
 //   move  - play the moves in `solution` (UCI). Replies in between are played for the other side.
-//           With goal 'mate', any checkmating move also counts on the last move.
+//           With goal 'mate', any checkmating move also counts on the last move. `accept` lists other
+//           first moves that also count. `trap` marks a line where the reply is a mistake on purpose.
+//   quiz  - a question about the position, with `options` [{ text, ok, why }]; exactly one is ok.
 // Positions for stars steps have only the pieces you need (a lone king keeps the rules happy).
 
-export const UNITS = [
+import { INTERMEDIATE } from './lessons-tier2.js';
+import { ADVANCED } from './lessons-tier3.js';
+
+const BEGINNER = [
   {
     id: 'pieces', title: 'How the pieces move',
     lessons: [
@@ -199,5 +204,16 @@ export const UNITS = [
   },
 ];
 
-export const LESSONS = UNITS.flatMap((u) => u.lessons.map((l) => ({ ...l, unit: u.id })));
+// Three tiers, each its own path. The first lesson of every tier is open, so stronger players can start
+// higher up; inside a tier, each lesson unlocks the next.
+export const TIERS = [
+  { id: 'beginner', title: 'Beginner', blurb: 'How the pieces move, the special rules, first mates and tactics.', units: BEGINNER },
+  { id: 'intermediate', title: 'Intermediate', blurb: 'Winning material, more mating patterns, endgame rules and opening play.', units: INTERMEDIATE },
+  { id: 'advanced', title: 'Advanced', blurb: 'Deeper tactics, attacking the king, theoretical endgames and positional ideas.', units: ADVANCED },
+];
+
+export const UNITS = TIERS.flatMap((t) => t.units.map((u) => ({ ...u, tier: t.id })));
+export const LESSONS = TIERS.flatMap((t) => t.units.flatMap((u) => u.lessons.map((l) => ({ ...l, unit: u.id, tier: t.id }))));
+export const tierById = (id) => TIERS.find((t) => t.id === id);
+export const tierLessons = (id) => LESSONS.filter((l) => l.tier === id);
 export const lessonById = (id) => LESSONS.find((l) => l.id === id);

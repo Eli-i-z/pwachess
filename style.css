@@ -501,6 +501,14 @@ output.delay { opacity: .7; outline: 2px dashed currentColor; outline-offset: -4
 .lesson-text { font-size: 1.05rem; line-height: 1.45; }
 .lesson-progress { width: 100%; }
 .unit + .unit { margin-top: 10px; }
+.tiers { margin-bottom: 12px; }
+.tiers > button { display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: normal; }
+.tiers > button small { font-size: .78rem; opacity: .8; font-weight: 400; }
+.choices { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.choices > button { text-align: left; padding: 12px 14px; border-radius: 12px; background: var(--card); }
+.choices > button.right { background: var(--good); color: #fff; opacity: 1; }
+.choices > button.wrong { background: color-mix(in srgb, var(--bad, #d9534f) 22%, var(--card)); text-decoration: line-through; }
+.choices > button:disabled:not(.right) { opacity: .7; }
 .sq.star::before { content: ""; position: absolute; inset: 22%; background: #f5c242; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); filter: drop-shadow(0 1px 1px rgb(0 0 0 / .4)); animation: twinkle 1.6s ease-in-out infinite alternate; }
 @keyframes twinkle { from { transform: scale(.9); } to { transform: scale(1.05); } }
 .sq.spot::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: rgb(255 166 0 / .75); }
