@@ -1,14 +1,16 @@
 // The game screen: online (two iPads), pass and play, and games against bots.
 import { Chess } from '../vendor/chess.js';
-import { MODES, modeById } from './modes.js';
+import { MODES, modeById, customMode, modeLabel } from './modes.js';
 import { Game } from './game.js';
 import { host, join } from './net.js';
 import { Board, captured } from './board.js';
 import { pieceSVG } from './pieces.js';
-import { BOTS, botById, botMove } from './bots.js';
-import { engine } from './engine/client.js';
+import { LADDER, STYLE_BOTS, botById, botMove } from './bots.js';
+import { engine, analyst } from './engine/client.js';
+import { teachHint } from './teach.js';
+import { whiteCp, winChance, fmt } from './evaluation.js';
 import { openingFor } from './openings.js';
-import { prefs } from './settings.js';
+import { prefs, setPref } from './settings.js';
 import { store, stats, saveStats, archiveGame } from './store.js';
 import { $, esc, go, ask, toast, segmented, keepAwake, goHome, currentPage } from './ui.js';
 import { icon, monogram } from './icons.js';
@@ -32,14 +34,19 @@ let flipped = false;
 let archived = false;
 let thinking = 0; // token of the bot search in progress
 let hintArrow = null;
-let session = {}; // local/bot extras: names, bot, humanColor, help, endgame
+let hint = null; // teaching hint for the current position: { fen, stage, data }
+let premove = null; // a move queued during the other side's turn: { from, to, promotion }
+let premoveJustSet = false;
+let evalFor = null; // FEN the live eval bar is showing or working on
+let onlineRound = 1;
+let session = {}; // local/bot extras: names, bot, humanColor, help, endgame, round
 
 // Online setup choices
 let modeId = 'normal10';
 let colorChoice = 'random';
 let entry = '';
 
-const board = new Board($('board'), { onMove: (m) => onBoardMove(m) });
+const board = new Board($('board'), { onMove: (m) => onBoardMove(m), onPremove: (m) => setPremove(m) });
 
 const isOnline = () => kind === 'host' || kind === 'guest';
 const myColor = () => {
@@ -49,14 +56,50 @@ const myColor = () => {
   return new Chess(state.fen).turn();
 };
 
+// ================= Clock picker (online, pass and play, bots) =================
+
+// Draws the clock presets plus a custom clock (minutes, increment, delay) into `el`.
+// Returns a function that re-marks the chosen clock.
+export function clockPicker(el, get, set, { groups = null } = {}) {
+  const list = groups ? MODES.filter((m) => groups.includes(m.group)) : MODES;
+  const names = [...new Set(list.map((m) => m.group))];
+  const saved = store.get('customClock') || { min: 7, inc: 2, delay: 0 };
+  el.classList.add('clock-picker');
+  el.innerHTML = names.map((g) => `<div class="mode-group"><h3>${g}</h3><div class="segmented">${
+    list.filter((m) => m.group === g).map((m) => `<button data-clock="${m.id}">${m.label}</button>`).join('')}</div></div>`).join('') +
+    `<div class="mode-group custom-clock"><h3>Custom</h3><div class="custom-row">
+      <label><span>Minutes</span><input type="number" inputmode="decimal" min="0.25" max="180" step="0.25" data-c="min" value="${saved.min}"></label>
+      <label><span>Increment (s)</span><input type="number" inputmode="numeric" min="0" max="60" data-c="inc" value="${saved.inc}"></label>
+      <label><span>Delay (s)</span><input type="number" inputmode="numeric" min="0" max="30" data-c="delay" value="${saved.delay}"></label>
+      <button data-clock="custom">Use</button></div><p class="hint" data-c="label"></p></div>`;
+  const read = () => {
+    const v = (k) => Number(el.querySelector(`[data-c="${k}"]`).value);
+    const c = { min: Math.max(0.25, v('min') || 0), inc: Math.max(0, v('inc') || 0), delay: Math.max(0, v('delay') || 0) };
+    return c;
+  };
+  const mark = () => {
+    const id = get();
+    for (const b of el.querySelectorAll('[data-clock]')) b.classList.toggle('on', b.dataset.clock === id || (b.dataset.clock === 'custom' && id.startsWith('c:')));
+    el.querySelector('[data-c="label"]').textContent = id.startsWith('c:') ? `Using ${modeLabel(modeById(id))} each.` : 'Increment adds time after every move. Delay is a free pause at the start of each turn.';
+  };
+  el.onclick = (e) => {
+    const id = e.target.closest('[data-clock]')?.dataset.clock;
+    if (!id) return;
+    if (id === 'custom') {
+      const c = read();
+      store.set('customClock', c);
+      set(customMode(c.min, c.inc, c.delay));
+    } else set(id);
+    mark();
+  };
+  mark();
+  return mark;
+}
+
 // ================= Online (two iPads) =================
 
 function buildOnlineMenus() {
-  const groups = [...new Set(MODES.map((m) => m.group))];
-  $('modes').innerHTML = groups.map((g) => `<div class="mode-group"><h3>${g}</h3><div class="segmented">${
-    MODES.filter((m) => m.group === g).map((m) => `<button class="choice" data-mode="${m.id}">${m.label}</button>`).join('')
-  }</div></div>`).join('');
-  $('modes').onclick = (e) => { const m = e.target.closest('[data-mode]')?.dataset.mode; if (m) { modeId = m; markChoices(); } };
+  clockPicker($('modes'), () => modeId, (v) => { modeId = v; });
   $('colors').onclick = (e) => { const c = e.target.closest('[data-color]')?.dataset.color; if (c) { colorChoice = c; markChoices(); } };
   markChoices();
 
@@ -89,7 +132,6 @@ function buildOnlineMenus() {
 }
 
 function markChoices() {
-  for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === modeId);
   for (const b of document.querySelectorAll('[data-color]')) b.classList.toggle('on', b.dataset.color === colorChoice);
 }
 
@@ -129,6 +171,8 @@ const errorText = (type) => ERRORS[type] || 'Could not connect. Check that both 
 function startHost(saved) {
   kind = 'host';
   archived = false;
+  premove = null;
+  if (!saved) onlineRound = 1;
   if (saved) {
     code = saved.code;
     guestToken = saved.guestToken;
@@ -152,7 +196,7 @@ function startHost(saved) {
     onReady() {
       ready = true;
       $('wait-code').textContent = code;
-      $('wait-mode').textContent = `${game.mode.group} · ${game.mode.label}`;
+      $('wait-mode').textContent = `${game.mode.group} · ${modeLabel(game.mode)}`;
       publish();
       go('wait-screen');
     },
@@ -205,6 +249,8 @@ function startHost(saved) {
 function startGuest(saved) {
   kind = 'guest';
   archived = false;
+  premove = null;
+  if (!saved) onlineRound = 1;
   code = saved ? saved.code : entry;
   const token = saved ? saved.token : Math.random().toString(36).slice(2) + Date.now().toString(36);
   $('code-go').disabled = true;
@@ -278,20 +324,22 @@ function stopNet() {
 let botChoice = store.get('lastBot') || 'ray';
 let botColor = 'w';
 let help = { hints: true, undo: true, ...(store.get('botHelp') || {}) };
-let localMode = 'unlimited';
+let localMode = store.get('localClock') || 'unlimited';
+let botClock = store.get('botClock') || 'unlimited';
 
 function buildLocalMenus() {
   // Bots
   const list = $('bot-list');
-  const drawBots = () => {
-    list.innerHTML = BOTS.map((b) => {
-      const r = stats.bots[b.id] || { w: 0, d: 0, l: 0 };
-      const rec = r.w + r.d + r.l ? `<span class="record">You: ${r.w}W ${r.d}D ${r.l}L</span>` : '';
-      return `<button class="bot ${b.id === botChoice ? 'on' : ''}" data-bot="${b.id}">
+  const card = (b) => {
+    const r = stats.bots[b.id] || { w: 0, d: 0, l: 0 };
+    const rec = r.w + r.d + r.l ? `<span class="record">You: ${r.w}W ${r.d}D ${r.l}L</span>` : '';
+    return `<button class="bot ${b.id === botChoice ? 'on' : ''}" data-bot="${b.id}">
         ${monogram(b, 'bot-avatar')}
         <span class="bot-text"><b>${esc(b.name)}</b><span class="level" role="img" aria-label="Level ${b.level} of 6">${[1, 2, 3, 4, 5, 6].map((n) => `<i class="${n <= b.level ? 'on' : ''}"></i>`).join('')}</span><small>${esc(b.blurb)}</small>${rec}</span>
       </button>`;
-    }).join('');
+  };
+  const drawBots = () => {
+    list.innerHTML = `<h3 class="bot-group">Strength ladder</h3>${LADDER.map(card).join('')}<h3 class="bot-group">Playstyles</h3>${STYLE_BOTS.map(card).join('')}`;
   };
   drawBots();
   list.onclick = (e) => {
@@ -303,24 +351,20 @@ function buildLocalMenus() {
   };
   segmented($('bot-color'), [{ value: 'w', label: 'White' }, { value: 'random', label: 'Random' }, { value: 'b', label: 'Black' }], botColor, (v) => { botColor = v; });
   const drawHelp = () => {
-    $('bot-help').innerHTML = [['hints', 'Hints', 'Ask the computer for the best move'], ['undo', 'Take-backs', 'Undo a move you regret']]
+    $('bot-help').innerHTML = [['hints', 'Hints', 'Tap once for the idea, again for the piece, again for the move'], ['undo', 'Take-backs', 'Undo a move you regret']]
       .map(([k, label, sub]) => `<label class="list-item toggle"><span><b>${label}</b><small>${sub}</small></span><input type="checkbox" data-help="${k}" ${help[k] ? 'checked' : ''}></label>`).join('');
   };
   drawHelp();
   $('bot-help').onchange = (e) => { const k = e.target.dataset.help; if (k) { help[k] = e.target.checked; store.set('botHelp', help); } };
   $('bot-start').onclick = () => {
     const color = botColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : botColor;
-    startBot(botChoice, color);
+    startBot(botChoice, color, { mode: botClock });
   };
   $('bot-setup').addEventListener('show', drawBots);
+  clockPicker($('bot-clock'), () => botClock, (v) => { botClock = v; store.set('botClock', v); }, { groups: ['Blitz', 'Rapid', 'Classical', 'Unlimited'] });
 
   // Pass and play
-  const groups = [...new Set(MODES.map((m) => m.group))];
-  $('local-modes').innerHTML = groups.map((g) => `<div class="mode-group"><h3>${g}</h3><div class="segmented">${
-    MODES.filter((m) => m.group === g).map((m) => `<button data-lmode="${m.id}">${m.label}</button>`).join('')}</div></div>`).join('');
-  const markModes = () => { for (const b of $('local-modes').querySelectorAll('[data-lmode]')) b.classList.toggle('on', b.dataset.lmode === localMode); };
-  markModes();
-  $('local-modes').onclick = (e) => { const m = e.target.closest('[data-lmode]')?.dataset.lmode; if (m) { localMode = m; markModes(); } };
+  clockPicker($('local-modes'), () => localMode, (v) => { localMode = v; store.set('localClock', v); });
   const names = store.get('names') || {};
   $('name-w').value = names.w || '';
   $('name-b').value = names.b || '';
@@ -337,21 +381,21 @@ export const PASS_OPTIONS = [
   { value: 'fixed', label: 'White at bottom', hint: 'The board never turns.' },
 ];
 
-export function startLocal(mode, names = {}) {
+export function startLocal(mode, names = {}, { startFen = null, round = 1 } = {}) {
   resetSession();
   kind = 'local';
-  session = { names: { w: names.w || 'White', b: names.b || 'Black' } };
-  game = new Game(mode, 'w');
+  session = { names: { w: names.w || 'White', b: names.b || 'Black' }, round };
+  game = new Game(mode, 'w', undefined, startFen);
   game.resume();
   publish();
   enterGame();
 }
 
-export function startBot(botId, humanColor, { startFen = null, endgame = null, helpOverride = null, startMoves = [] } = {}) {
+export function startBot(botId, humanColor, { startFen = null, endgame = null, helpOverride = null, startMoves = [], mode = 'unlimited', round = 1 } = {}) {
   resetSession();
   kind = 'bot';
-  session = { botId, humanColor, help: helpOverride || { ...help }, endgame, hintsUsed: 0, undos: 0 };
-  game = new Game('unlimited', humanColor, undefined, startFen);
+  session = { botId, humanColor, help: helpOverride || { ...help }, endgame, hintsUsed: 0, undos: 0, round };
+  game = new Game(endgame ? 'unlimited' : mode, humanColor, undefined, startFen);
   game.resume();
   for (const san of startMoves) {
     const m = new Chess(game.chess.fen()).move(san);
@@ -371,6 +415,9 @@ function resetSession() {
   archived = false;
   confirmResign = false;
   hintArrow = null;
+  hint = null;
+  premove = null;
+  evalFor = null;
   pendingPly = null;
 }
 
@@ -399,6 +446,12 @@ export function savedLocalSummary() {
   return `Resume pass and play: ${saved.session.names.w} vs ${saved.session.names.b} · move ${Math.floor(moves / 2) + 1}`;
 }
 
+// Start a game from any position (board editor, game review). how: 'bot-w', 'bot-b' or 'local'.
+export function playFromPosition(fen, how, { botId = null, names = {} } = {}) {
+  if (how === 'local') return startLocal(localMode, names, { startFen: fen });
+  return startBot(botId || botChoice, how === 'bot-b' ? 'b' : 'w', { startFen: fen, mode: 'unlimited' });
+}
+
 // ================= Shared =================
 
 function publish() {
@@ -420,12 +473,21 @@ function apply(snapshot) {
   if (moved) {
     pendingPly = null;
     hintArrow = null;
+    hint = null;
     if (prev && snapshot.history.length === prev.history.length + 1) {
       try { playMove(new Chess(prev.fen).move(snapshot.history[snapshot.history.length - 1]), new Chess(snapshot.fen)); } catch { /* ignore */ }
     }
   }
+  // An online rematch starts a fresh game on the same connection: let it be saved too.
+  if (prev?.result && !snapshot.result && snapshot.history.length === 0) {
+    archived = false;
+    premove = null;
+    onlineRound++;
+  }
   if (snapshot.result && !prev?.result) onGameOver();
+  if (snapshot.result || snapshot.history.length < (prev?.history.length ?? 0)) premove = null;
   if (currentPage() === 'game-screen') render(moved);
+  if (moved) playPremove();
   maybeBotTurn();
 }
 
@@ -468,15 +530,23 @@ function render(animate = true) {
   const o = orientation();
   const facing = kind === 'local' && prefs.passOrientation === 'facing' && !flipped;
   let movable = null;
+  let pre = null;
   if (!over && pendingPly === null) {
     if (kind === 'local') movable = 'both';
     else if (kind === 'bot') movable = chess.turn() === me && !thinking ? me : null;
     else if (connected) movable = me;
+    // While the other side thinks, you can queue your next move.
+    if (prefs.premoves && kind !== 'local' && (kind === 'bot' || connected) && chess.turn() !== me) pre = me;
   }
+  const marks = {};
+  const arrows = [];
+  if (hintArrow) arrows.push([hintArrow.slice(0, 2), hintArrow.slice(2, 4), 'hint']);
+  if (hint?.fen === state.fen && hint.stage >= 2) marks[hint.data.from] = 'hint';
+  if (premove) { marks[premove.from] = 'premove'; marks[premove.to] = 'premove'; }
   board.set({
-    fen: state.fen, orientation: o, lastMove: state.lastMove, movable, flipBlack: facing,
-    arrows: hintArrow ? [[hintArrow.slice(0, 2), hintArrow.slice(2, 4), 'hint']] : [],
+    fen: state.fen, orientation: o, lastMove: state.lastMove, movable, premove: pre, flipBlack: facing, marks, arrows,
   }, { animate });
+  renderEval(o, over);
   document.body.classList.toggle('facing', facing);
 
   const ps = players();
@@ -493,13 +563,14 @@ function render(animate = true) {
   if (kind === 'bot') {
     const b = botById(session.botId);
     $('game-title').textContent = session.endgame ? session.endgame.name : `vs ${b.name}`;
-    $('game-info').textContent = session.endgame ? `Goal: ${session.endgame.goalText}` : `Level ${b.level} · You play ${colorName(session.humanColor)}`;
+    $('game-info').textContent = session.endgame ? `Goal: ${session.endgame.goalText}`
+      : `Level ${b.level} · You play ${colorName(session.humanColor)}${mode.base ? ` · ${modeLabel(mode)}` : ''}${session.round > 1 ? ` · Game ${session.round}` : ''}`;
   } else if (kind === 'local') {
     $('game-title').textContent = 'Pass and play';
-    $('game-info').textContent = `${mode.group} · ${mode.label}`;
+    $('game-info').textContent = `${mode.group} · ${modeLabel(mode)}${session.round > 1 ? ` · Game ${session.round}` : ''}`;
   } else {
     $('game-title').textContent = `Online · ${code}`;
-    $('game-info').textContent = `Code ${code} · ${mode.group} ${mode.label}`;
+    $('game-info').textContent = `Code ${code} · ${mode.group} ${modeLabel(mode)}${onlineRound > 1 ? ` · Game ${onlineRound}` : ''}`;
   }
   const op = !state.startFen ? openingFor(state.history) : null;
   $('opening-name').innerHTML = op ? `${icon('book')} ${esc(op.name)}` : '';
@@ -510,9 +581,53 @@ function render(animate = true) {
   $('moves').innerHTML = moves;
   $('moves').scrollTop = $('moves').scrollHeight;
 
-  $('status').textContent = statusText(chess, me, over);
+  $('status').textContent = hint?.fen === state.fen ? hintText() : statusText(chess, me, over);
   renderActions(chess, me, over);
   renderClocks();
+}
+
+// ---------- live eval bar ----------
+
+// Shown in bot games, pass and play, and after an online game ends (never during one, to keep it fair).
+function evalAllowed(over) {
+  return prefs.evalBar && (kind === 'bot' || kind === 'local' || !!over);
+}
+
+function renderEval(o, over) {
+  const bar = $('game-eval');
+  const on = evalAllowed(over);
+  bar.hidden = !on;
+  document.querySelector('#game-screen .play').classList.toggle('with-eval', on);
+  $('eval-toggle').classList.toggle('on', !!prefs.evalBar);
+  if (!on) return;
+  bar.classList.toggle('flip', o === 'b');
+  if (evalFor?.fen === state.fen && evalFor.cp !== undefined) return drawEval(evalFor.cp, o);
+  if (evalFor?.fen === state.fen) return; // still thinking
+  const fen = state.fen;
+  const chess = new Chess(fen);
+  evalFor = { fen };
+  if (chess.isGameOver()) {
+    evalFor.cp = chess.isCheckmate() ? (chess.turn() === 'w' ? -2000 : 2000) : 0;
+    return drawEval(evalFor.cp, o);
+  }
+  bar.lastElementChild.textContent = '…';
+  analyst.best(fen, { timeMs: 350, depth: 14 }).then((r) => {
+    if (evalFor?.fen !== fen || !state) return;
+    evalFor.cp = whiteCp(r.score, chess.turn());
+    if (state.fen === fen) drawEval(evalFor.cp, orientation());
+  }).catch(() => {});
+}
+
+function drawEval(cp, o) {
+  const bar = $('game-eval');
+  const pct = Math.round(winChance(cp) * 100);
+  bar.firstElementChild.style.width = `${o === 'w' ? pct : 100 - pct}%`;
+  bar.lastElementChild.textContent = fmt(cp);
+}
+
+function toggleEval() {
+  setPref('evalBar', !prefs.evalBar);
+  if (state) render(false);
 }
 
 function statusText(chess, me, over) {
@@ -536,7 +651,8 @@ function renderActions(chess, me, over) {
   const show = (id, on) => { $(id).hidden = !on; };
   const ply = state.history.length;
   show('hint', kind === 'bot' && session.help.hints && !over);
-  $('hint').disabled = chess.turn() !== me || !!thinking;
+  $('hint').disabled = chess.turn() !== me || !!thinking || (hint?.fen === state.fen && hint.stage >= 3);
+  $('hint').lastChild.textContent = hint?.fen === state.fen && hint.stage < 3 ? 'More help' : 'Hint';
   show('undo', (kind === 'bot' && session.help.undo) || kind === 'local');
   $('undo').disabled = kind === 'bot' ? ply < (session.humanColor === 'w' || state.startFen ? 1 : 2) : ply === 0;
   const offered = isOnline() && state.drawOffer && state.drawOffer !== me;
@@ -572,7 +688,12 @@ function renderClocks() {
     if (!timed) continue;
     let ms = state.clocks[color];
     const running = (!isOnline() || connected) && state.running === color;
-    if (running) ms = Math.max(0, ms - (Date.now() - stateAt));
+    let delayLeft = 0;
+    if (running) {
+      const passed = Date.now() - stateAt;
+      delayLeft = Math.max(0, (state.delayLeft || 0) - passed);
+      ms = Math.max(0, ms - Math.max(0, passed - (state.delayLeft || 0)));
+    }
     if (ms < 20000) el.textContent = `0:${(ms / 1000).toFixed(1).padStart(4, '0')}`;
     else {
       const s = Math.ceil(ms / 1000);
@@ -580,11 +701,15 @@ function renderClocks() {
     }
     el.classList.toggle('running', running);
     el.classList.toggle('low', ms < 20000);
+    el.classList.toggle('delay', delayLeft > 0);
+    el.title = delayLeft > 0 ? `Delay: ${Math.ceil(delayLeft / 1000)}s free` : '';
   }
 }
 
 function onBoardMove(move) {
   if (!state || state.result) return;
+  premove = null;
+  hint = null;
   const color = new Chess(state.fen).turn();
   if (isOnline()) {
     pendingPly = state.history.length;
@@ -594,6 +719,38 @@ function onBoardMove(move) {
   if (kind === 'bot' && color !== session.humanColor) return;
   game.move(color, move);
   publish();
+}
+
+// ---------- premoves ----------
+
+function setPremove(m) {
+  if (!state || state.result) return;
+  premove = { from: m.from, to: m.to, promotion: m.promotion || 'q' };
+  premoveJustSet = true;
+  render(false);
+}
+
+function clearPremove() {
+  if (!premove) return false;
+  premove = null;
+  render(false);
+  return true;
+}
+
+// Plays the queued move as soon as it's our turn, if it's still legal.
+function playPremove() {
+  if (!premove || !state || state.result) return;
+  const chess = new Chess(state.fen);
+  if (chess.turn() !== myColor() || pendingPly !== null) return;
+  const pm = premove;
+  premove = null;
+  let legal = null;
+  try { legal = chess.move(pm); } catch { /* no longer legal */ }
+  if (!legal) { render(false); toast('Premove cancelled'); return; }
+  setTimeout(() => {
+    if (!state || new Chess(state.fen).turn() !== myColor()) return;
+    onBoardMove({ from: pm.from, to: pm.to, promotion: legal.promotion });
+  }, 60);
 }
 
 function send(type, data = {}) {
@@ -622,7 +779,7 @@ async function maybeBotTurn() {
   const bot = botById(session.botId);
   let uci = null;
   try {
-    uci = await botMove(bot, state.startFen || new Chess().fen(), game.uciHistory(), state.history);
+    uci = await botMove(bot, state.startFen || new Chess().fen(), game.uciHistory(), state.history, { maxMs: botTimeBudget() });
   } catch { /* cancelled */ }
   if (thinking !== token) return;
   // Short pause so the reply doesn't feel instant.
@@ -635,21 +792,49 @@ async function maybeBotTurn() {
   publish();
 }
 
+// In a clocked game the bot spends a share of its remaining time, so it never loses on time for no reason.
+function botTimeBudget() {
+  const mode = modeById(state.mode);
+  if (!mode.base) return 0;
+  const left = state.clocks[other(session.humanColor)];
+  return Math.max(150, Math.min(4000, left / 30 + (mode.inc || 0) * 600 + (mode.delay || 0) * 800));
+}
+
+// Teaching hints: the first tap gives the idea, the second shows which piece, the third shows the move.
 async function showHint() {
-  if (kind !== 'bot' || thinking) return;
+  if (kind !== 'bot' || thinking || !state) return;
+  const fen = state.fen;
+  if (hint?.fen === fen && hint.stage < 3) {
+    hint.stage++;
+    if (hint.stage === 3) hintArrow = hint.data.from + hint.data.to;
+    render(false);
+    return;
+  }
+  if (hint?.fen === fen) return;
   $('hint').disabled = true;
   $('status').textContent = 'Looking for a good move…';
   try {
     const r = await engine.best(state.startFen || new Chess().fen(), { timeMs: 900, depth: 14 }, game.uciHistory());
-    if (r?.move) {
+    if (!state || state.fen !== fen || !r?.move) return render(false);
+    session.hintsUsed++;
+    if (!prefs.teachHints) {
       hintArrow = r.move;
-      session.hintsUsed++;
-      const c = new Chess(state.fen);
-      const m = c.move({ from: r.move.slice(0, 2), to: r.move.slice(2, 4), promotion: r.move[4] });
-      render(false);
-      $('status').textContent = `Try ${m.san}.`;
+      const m = new Chess(fen).move({ from: r.move.slice(0, 2), to: r.move.slice(2, 4), promotion: r.move[4] });
+      hint = { fen, stage: 3, data: { from: m.from, to: m.to, san: m.san, idea: `Try ${m.san}.`, why: '' } };
+    } else {
+      const data = teachHint(fen, r, state.history.length);
+      if (!data) return render(false);
+      hint = { fen, stage: 1, data };
     }
+    render(false);
   } catch { render(false); }
+}
+
+function hintText() {
+  const d = hint.data;
+  if (hint.stage === 1) return `${d.idea} Tap Hint again to see which piece.`;
+  if (hint.stage === 2) return `${d.idea} The highlighted piece is the one to move. Tap Hint once more for the move.`;
+  return `Try ${d.san}. ${d.why || ''}`.trim();
 }
 
 function undo() {
@@ -671,9 +856,11 @@ function onGameOver() {
   archived = true;
   const ps = players();
   const r = state.result;
+  const round = isOnline() ? onlineRound : session.round || 1;
   archiveGame({
     kind, white: ps.w.name, black: ps.b.name, result: r, moves: state.history, startFen: state.startFen || null,
     you: kind === 'local' ? null : myColor(), botId: kind === 'bot' ? session.botId : null,
+    mode: state.mode, round, rematch: round > 1,
   });
   if (kind === 'bot') {
     if (session.endgame) {
@@ -691,7 +878,8 @@ function onGameOver() {
 
 async function newGame() {
   if (isOnline()) return send('rematch');
-  if (kind === 'local') return startLocal(state.mode, session.names);
+  const round = (session.round || 1) + 1;
+  if (kind === 'local') return startLocal(state.mode, session.names, { startFen: state.startFen, round });
   if (session.endgame) return startBot(session.botId, session.humanColor, { startFen: state.startFen, endgame: session.endgame, helpOverride: session.help });
   const swap = await ask('Play again?', [
     { label: `Same colours (${colorName(session.humanColor)})`, value: 'same' },
@@ -699,7 +887,7 @@ async function newGame() {
     { label: 'Cancel', value: null, style: 'quiet' },
   ]);
   if (!swap) return;
-  startBot(session.botId, swap === 'swap' ? other(session.humanColor) : session.humanColor);
+  startBot(session.botId, swap === 'swap' ? other(session.humanColor) : session.humanColor, { mode: state.mode, startFen: state.startFen, helpOverride: session.help, round });
 }
 
 async function resign() {
@@ -768,7 +956,10 @@ async function leaveButton() {
 export function currentGameForReview() {
   if (!state) return null;
   const ps = players();
-  return { white: ps.w.name, black: ps.b.name, moves: state.history, startFen: state.startFen || null, result: state.result, you: kind === 'local' ? null : myColor() };
+  return {
+    kind, white: ps.w.name, black: ps.b.name, moves: state.history, startFen: state.startFen || null, result: state.result,
+    you: kind === 'local' ? null : myColor(), mode: state.mode, date: Date.now(), botId: kind === 'bot' ? session.botId : null,
+  };
 }
 
 // ---------- wiring ----------
@@ -783,13 +974,19 @@ export function initPlay({ openReview }) {
   $('rematch').onclick = newGame;
   $('resign').onclick = resign;
   $('flip').onclick = () => { flipped = !flipped; render(false); };
+  $('eval-toggle').onclick = toggleEval;
+  // Tapping the board anywhere that isn't a premove target cancels a queued premove.
+  $('board').addEventListener('pointerup', () => {
+    if (premoveJustSet) { premoveJustSet = false; return; }
+    setTimeout(() => { if (premove && !premoveJustSet) clearPremove(); premoveJustSet = false; }, 0);
+  });
   $('game-back').onclick = leaveButton;
   $('leave-game').onclick = leaveButton;
   $('review-game').onclick = () => { const g = currentGameForReview(); if (g) openReview(g, 'game-screen'); };
 
   // Host referees online clocks; local games run their own.
   setInterval(() => {
-    if (game && (kind === 'host' ? net : kind === 'local') && game.checkFlag()) publish();
+    if (game && (kind === 'host' ? net : kind === 'local' || kind === 'bot') && game.checkFlag()) { cancelThinking(); publish(); }
     if (currentPage() === 'game-screen') renderClocks();
   }, 100);
   document.addEventListener('visibilitychange', () => {

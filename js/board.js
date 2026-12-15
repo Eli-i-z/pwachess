@@ -8,7 +8,7 @@ const FILES = 'abcdefgh';
 const load = (fen) => { try { return new Chess(fen); } catch { return new Chess(fen, { skipValidation: true }); } };
 
 export class Board {
-  constructor(el, { onMove } = {}) {
+  constructor(el, { onMove, onPremove, onSquare } = {}) {
     this.el = el;
     this.el.classList.add('board');
     this.el.innerHTML = '<div class="squares"></div><svg class="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="promo" hidden></div>';
@@ -16,7 +16,9 @@ export class Board {
     this.arrowsEl = this.el.querySelector('.arrows');
     this.promoEl = this.el.querySelector('.promo');
     this.onMove = onMove;
-    this.s = { fen: new Chess().fen(), orientation: 'w', movable: null, lastMove: null, marks: {}, arrows: [], flipBlack: false };
+    this.onPremove = onPremove; // called with { from, to, promotion } for a move queued during the other side's turn
+    this.onSquare = onSquare; // when set, every tap just reports its square (board editor)
+    this.s = { fen: new Chess().fen(), orientation: 'w', movable: null, premove: null, lastMove: null, marks: {}, arrows: [], flipBlack: false };
     this.selected = null;
     this.drag = null;
     this.prevFen = null;
@@ -26,7 +28,8 @@ export class Board {
     this.el.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  // Update any of: fen, orientation, movable ('w'|'b'|'both'|null), lastMove, marks {sq: class}, arrows [[from,to,cls]], flipBlack.
+  // Update any of: fen, orientation, movable ('w'|'b'|'both'|null), premove ('w'|'b'|null: that side may queue a move
+  // while it waits), lastMove, marks {sq: class}, arrows [[from,to,cls]], flipBlack.
   set(patch, { animate = true } = {}) {
     const fenChanged = patch.fen && patch.fen !== this.s.fen;
     Object.assign(this.s, patch);
@@ -42,7 +45,16 @@ export class Board {
     return m === 'both' || m === color;
   }
 
+  // 'move' if the piece can move now, 'pre' if it can queue a premove, otherwise null.
+  pick(chess, p) {
+    if (!p) return null;
+    if (p.color === chess.turn() && this.canMove(p.color)) return 'move';
+    if (this.s.premove === p.color && p.color !== chess.turn() && this.onPremove) return 'pre';
+    return null;
+  }
+
   targets(chess, sq) {
+    if (this.pick(chess, chess.get(sq)) === 'pre') return premoveTargets(this.s.fen, sq).map((to) => ({ to }));
     return chess.moves({ square: sq, verbose: true });
   }
 
@@ -141,10 +153,11 @@ export class Board {
     const sqEl = e.target.closest?.('[data-sq]');
     if (!sqEl || !this.promoEl.hidden) return;
     const sq = sqEl.dataset.sq;
+    if (this.onSquare) { this.onSquare(sq); return; }
     const chess = this.chess;
     const p = chess.get(sq);
     const wasSelected = this.selected;
-    const mine = p && p.color === chess.turn() && this.canMove(p.color);
+    const mine = !!this.pick(chess, p);
     // Tapping a target of the selected piece moves there.
     if (this.selected && this.selected !== sq && this.tryMove(this.selected, sq, chess)) return;
     if (mine) {
@@ -209,17 +222,27 @@ export class Board {
 
   // Tap equivalent, for keyboards and tests.
   tap(sq) {
+    if (this.onSquare) { this.onSquare(sq); return; }
     const chess = this.chess;
     if (this.selected && this.selected !== sq && this.tryMove(this.selected, sq, chess)) return;
     const p = chess.get(sq);
-    const mine = p && p.color === chess.turn() && this.canMove(p.color);
+    const mine = !!this.pick(chess, p);
     this.selected = mine && this.selected !== sq ? sq : null;
     this.render();
   }
 
   tryMove(from, to, chess) {
     const p = chess.get(from);
-    if (!p || p.color !== chess.turn() || !this.canMove(p.color)) return false;
+    const kind = this.pick(chess, p);
+    if (!kind) return false;
+    if (kind === 'pre') {
+      if (!premoveTargets(this.s.fen, from).includes(to)) return false;
+      this.selected = null;
+      const promotion = p.type === 'p' && (to[1] === '8' || to[1] === '1') ? 'q' : undefined;
+      this.onPremove({ from, to, promotion });
+      this.render();
+      return true;
+    }
     const options = this.targets(chess, from).filter((m) => m.to === to);
     if (!options.length) return false;
     this.selected = null;
@@ -246,6 +269,43 @@ export class Board {
   hidePromo() { this.promoEl.hidden = true; this.promoEl.innerHTML = ''; }
 
   clearSelection() { this.selected = null; this.render(); }
+}
+
+// Squares a piece could be premoved to: its moves as if it were its turn, plus every square it attacks
+// (a piece there now may be gone, or be a piece of its own that gets taken). Checked for real when played.
+export function premoveTargets(fen, sq) {
+  const c = load(fen);
+  const p = c.get(sq);
+  if (!p) return [];
+  const parts = fen.split(' ');
+  parts[1] = p.color;
+  parts[3] = '-';
+  const out = new Set();
+  try { for (const m of load(parts.join(' ')).moves({ square: sq, verbose: true })) out.add(m.to); } catch { /* odd position */ }
+  for (const t of reach(c, sq, p)) out.add(t);
+  return [...out];
+}
+
+function reach(c, sq, p) {
+  const f0 = sq.charCodeAt(0) - 97, r0 = Number(sq[1]) - 1;
+  const on = (f, r) => f >= 0 && f < 8 && r >= 0 && r < 8;
+  const name = (f, r) => FILES[f] + (r + 1);
+  const out = [];
+  const steps = (list) => { for (const [df, dr] of list) if (on(f0 + df, r0 + dr)) out.push(name(f0 + df, r0 + dr)); };
+  const rays = (list) => {
+    for (const [df, dr] of list) {
+      for (let f = f0 + df, r = r0 + dr; on(f, r); f += df, r += dr) {
+        out.push(name(f, r));
+        if (c.get(name(f, r))) break;
+      }
+    }
+  };
+  const diag = [[1, 1], [1, -1], [-1, 1], [-1, -1]], orth = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  if (p.type === 'p') steps([[1, p.color === 'w' ? 1 : -1], [-1, p.color === 'w' ? 1 : -1]]);
+  else if (p.type === 'n') steps([[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]]);
+  else if (p.type === 'k') steps([...diag, ...orth]);
+  else rays(p.type === 'b' ? diag : p.type === 'r' ? orth : [...diag, ...orth]);
+  return out;
 }
 
 // Material lead and captured pieces from a FEN, for the player bars.
