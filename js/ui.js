@@ -12,7 +12,8 @@ let trail = [];   // the tab and the pages pushed on top of it, to tell forward 
 let navToken = 0;
 
 export const currentPage = () => current;
-export const onShow = (id, fn) => { showHandlers[id] = fn; };
+// Several parts of the app can listen for the same page.
+export const onShow = (id, fn) => { (showHandlers[id] ||= []).push(fn); };
 export const onHide = (id, fn) => { hideHandlers[id] = fn; };
 
 const reducedMotion = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -94,7 +95,7 @@ export function go(id) {
   current = id;
   if (dir !== 'none' && screenMotion()) animatePage(dir, $(from), target);
   else paint();
-  showHandlers[id]?.();
+  for (const fn of showHandlers[id] || []) fn();
   target.dispatchEvent(new Event('show'));
 }
 

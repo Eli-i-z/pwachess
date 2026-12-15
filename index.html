@@ -23,7 +23,7 @@
       <button id="resume-card" class="card resume" hidden></button>
       <div class="grid">
         <button class="card big" data-go="bot-setup">
-          <span class="icon" data-icon="cpu"></span><b>Play the computer</b><small>Seven bots, from first steps to full strength. Works offline.</small>
+          <span class="icon" data-icon="cpu"></span><b>Play the computer</b><small>Fifteen bots: a strength ladder plus eight playstyles. Works offline.</small>
         </button>
         <button class="card big" data-go="local-setup">
           <span class="icon" data-icon="users"></span><b>Pass and play</b><small>Two players sharing this iPad, with optional clocks.</small>
@@ -53,12 +53,14 @@
     <header class="title"><h1>Learn</h1><p>Drills and tools to get better.</p></header>
     <div class="content">
       <div class="stats-row" id="train-stats"></div>
+      <button class="card big path-card" data-go="lessons-path"><span class="icon" data-icon="path"></span><b>Lessons path</b><small id="lessons-progress">Step-by-step lessons, from how the pieces move to winning tactics.</small></button>
       <div class="grid">
         <button class="card" data-go="openings-list"><span class="icon" data-icon="book"></span><b>Opening trainer</b><small>Learn popular openings move by move.</small></button>
         <button class="card" data-go="endgames-list"><span class="icon" data-icon="flag"></span><b>Endgame practice</b><small>Win the key endgames against the computer.</small></button>
         <button class="card" data-go="coords-screen"><span class="icon" data-icon="target"></span><b>Board vision</b><small>Name squares fast. 30-second challenge.</small></button>
         <button class="card" data-go="games-list"><span class="icon" data-icon="search"></span><b>Review my games</b><small>See your mistakes and the better moves.</small></button>
         <button class="card" data-go="tips-screen"><span class="icon" data-icon="bulb"></span><b>Chess tips</b><small>Simple rules of thumb for every stage.</small></button>
+        <button class="card" data-go="editor-screen"><span class="icon" data-icon="edit"></span><b>Board editor</b><small>Set up any position, then play it or analyse it.</small></button>
       </div>
     </div>
   </main>
@@ -71,10 +73,17 @@
       <div class="swatches" id="set-app"></div>
       <h2 class="section">Board</h2>
       <div class="swatches" id="set-board"></div>
+      <h2 class="section">Board style</h2>
+      <div class="swatches" id="set-board-style"></div>
+      <h2 class="section">Piece set</h2>
+      <div class="swatches" id="set-piece-set"></div>
       <h2 class="section">Piece colours</h2>
       <div class="swatches" id="set-pieces"></div>
-      <h2 class="section">Piece style</h2>
+      <h2 class="section">Piece finish</h2>
       <div class="segmented" id="set-style"></div>
+      <h2 class="section">Sound pack</h2>
+      <div class="segmented" id="set-sound"></div>
+      <label class="volume"><span data-icon="sound"></span><input type="range" id="set-volume" min="0" max="1" step="0.05" aria-label="Volume"><button id="sound-test">Test</button></label>
       <h2 class="section">Pass and play board</h2>
       <div class="segmented" id="set-pass"></div>
       <p class="hint" id="set-pass-hint"></p>
@@ -94,6 +103,8 @@
       <div class="bots" id="bot-list"></div>
       <h2 class="section">You play</h2>
       <div class="segmented" id="bot-color"></div>
+      <h2 class="section">Clock</h2>
+      <div id="bot-clock"></div>
       <h2 class="section">Help while playing</h2>
       <div class="list" id="bot-help"></div>
       <button class="primary wide" id="bot-start">Start game</button>
@@ -167,10 +178,11 @@
 
   <!-- ===== Game ===== -->
   <main id="game-screen" class="page pushed game" hidden>
-    <nav class="bar"><button class="back" id="game-back">‹ Leave</button><h2 id="game-title"></h2><button class="icon-btn" id="flip" aria-label="Flip board"><span data-icon="flip"></span></button></nav>
+    <nav class="bar"><button class="back" id="game-back">‹ Leave</button><h2 id="game-title"></h2><span class="bar-btns"><button class="icon-btn" id="eval-toggle" aria-label="Show or hide the eval bar"><span data-icon="gauge"></span></button><button class="icon-btn" id="flip" aria-label="Flip board"><span data-icon="flip"></span></button></span></nav>
     <div class="game-layout">
       <section class="play">
         <div class="player top" id="top-player"><span class="pname"><span class="avatar" id="top-avatar"></span><span id="top-name"></span><span class="took" id="top-took"></span></span><output id="top-clock"></output></div>
+        <div class="evalbar h" id="game-eval" hidden><div></div><span></span></div>
         <div id="board"></div>
         <div class="player bottom" id="bottom-player"><span class="pname"><span class="avatar" id="bottom-avatar"></span><span id="bottom-name"></span><span class="took" id="bottom-took"></span></span><output id="bottom-clock"></output></div>
       </section>
@@ -273,13 +285,30 @@
   <main id="games-list" class="page pushed" hidden>
     <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>My games</h2><span></span></nav>
     <div class="content">
-      <p class="lead" id="games-empty">Finished games show up here so you can review them.</p>
+      <div class="row-buttons">
+        <button data-go="import-screen"><span data-icon="upload"></span>Import PGN</button>
+        <button id="games-export"><span data-icon="download"></span>Export all as PGN</button>
+      </div>
+      <p class="lead" id="games-empty">Finished games show up here so you can review them. Rematches are saved too, one entry per game.</p>
       <div class="list" id="games"></div>
     </div>
   </main>
 
+  <main id="import-screen" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="games-list">‹ My games</button><h2>Import PGN</h2><span></span></nav>
+    <div class="content narrow">
+      <p class="lead">Paste one or more games in PGN format, or open a .pgn file. They're added to My games so you can review them.</p>
+      <textarea id="pgn-text" rows="10" placeholder="[Event &quot;Casual game&quot;]&#10;&#10;1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="row-buttons">
+        <label class="file-btn"><span data-icon="upload"></span>Open file<input type="file" id="pgn-file" accept=".pgn,.txt,application/x-chess-pgn,text/plain" hidden></label>
+        <button class="primary" id="pgn-import">Import games</button>
+      </div>
+      <p class="hint" id="pgn-result" role="status"></p>
+    </div>
+  </main>
+
   <main id="review-screen" class="page pushed game" hidden>
-    <nav class="bar"><button class="back" id="review-back">‹ Back</button><h2>Game review</h2><span></span></nav>
+    <nav class="bar"><button class="back" id="review-back">‹ Back</button><h2>Game review</h2><span class="bar-btns"><button class="icon-btn" id="rv-eval-toggle" aria-label="Show or hide the eval bar"><span data-icon="gauge"></span></button></span></nav>
     <div class="game-layout">
       <section class="play review-play">
         <div class="evalbar" id="rv-eval"><div></div><span></span></div>
@@ -292,6 +321,7 @@
       <aside class="side">
         <div id="rv-summary" class="summary"></div>
         <div id="rv-comment" class="feedback" role="status"></div>
+        <p id="rv-line" class="best-line"></p>
         <ol id="rv-moves" class="moves review"></ol>
         <div class="actions nav-actions">
           <button id="rv-first" aria-label="First move"><span data-icon="first"></span></button>
@@ -300,6 +330,69 @@
           <button id="rv-last" aria-label="Last move"><span data-icon="last"></span></button>
         </div>
         <button id="rv-mistake" class="wide">Next mistake ›</button>
+        <div class="actions">
+          <button id="rv-retry"><span data-icon="target"></span>Find a better move</button>
+          <button id="rv-play"><span data-icon="play"></span>Play from here</button>
+          <button id="rv-deeper"><span data-icon="search"></span>Check deeper</button>
+          <button id="rv-export"><span data-icon="download"></span>Export PGN</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <main id="editor-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Board editor</h2><button class="icon-btn" id="ed-flip" aria-label="Flip board"><span data-icon="flip"></span></button></nav>
+    <div class="game-layout">
+      <section class="play">
+        <div class="player top"><span class="prompt">Pick a piece, then tap squares. Tap a piece again to remove it.</span></div>
+        <div id="ed-board"></div>
+        <div class="palette" id="ed-palette"></div>
+      </section>
+      <aside class="side">
+        <div class="segmented" id="ed-turn"></div>
+        <div class="castle" id="ed-castle"></div>
+        <div class="actions">
+          <button id="ed-start"><span data-icon="restart"></span>Start position</button>
+          <button id="ed-clear"><span data-icon="del"></span>Clear board</button>
+        </div>
+        <label class="fen-field"><span>FEN</span><input id="ed-fen" spellcheck="false" autocapitalize="off" autocomplete="off"><button id="ed-copy">Copy</button></label>
+        <p class="hint" id="ed-error" role="status"></p>
+        <div class="actions">
+          <button id="ed-bot-w" class="primary"><span data-icon="cpu"></span>Play as White</button>
+          <button id="ed-bot-b" class="primary"><span data-icon="cpu"></span>Play as Black</button>
+          <button id="ed-local"><span data-icon="users"></span>Pass and play</button>
+          <button id="ed-analyse"><span data-icon="search"></span>Analyse</button>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <main id="lessons-path" class="page pushed" hidden>
+    <nav class="bar"><button class="back" data-go="tab-train">‹ Learn</button><h2>Lessons path</h2><span></span></nav>
+    <div class="content narrow">
+      <p class="lead" id="lessons-summary"></p>
+      <div id="lessons-units"></div>
+    </div>
+  </main>
+
+  <main id="lesson-screen" class="page pushed game" hidden>
+    <nav class="bar"><button class="back" id="ls-back">‹ Path</button><h2 id="ls-title">Lesson</h2><span></span></nav>
+    <div class="game-layout">
+      <section class="play">
+        <div class="player top"><span id="ls-count" class="prompt"></span></div>
+        <div id="ls-board"></div>
+        <div class="player bottom"><div class="progress lesson-progress"><div id="ls-progress"></div></div></div>
+      </section>
+      <aside class="side">
+        <p id="ls-text" class="lesson-text"></p>
+        <div id="ls-feedback" class="feedback" role="status"></div>
+        <div class="actions">
+          <button id="ls-hint"><span data-icon="bulb"></span>Show me</button>
+          <button id="ls-retry"><span data-icon="restart"></span>Start step again</button>
+          <button id="ls-next" class="primary">Next</button>
+          <button id="ls-continue" class="primary" hidden></button>
+          <button id="ls-back-path" class="quiet" hidden>Back to the path</button>
+        </div>
       </aside>
     </div>
   </main>

@@ -27,11 +27,14 @@ export class Game {
   }
 
   get timed() { return this.mode.base > 0; }
+  get delayMs() { return (this.mode.delay || 0) * 1000; }
+  // Time charged for the turn in progress: the first `delay` seconds of each turn are free.
+  spent(at = this.now()) { return Math.max(0, at - this.turnStarted - this.delayMs); }
   get ply() { return this.chess.history().length; }
 
   remaining(color) {
     let ms = this.clocks[color];
-    if (this.turnStarted !== null && this.chess.turn() === color) ms -= this.now() - this.turnStarted;
+    if (this.turnStarted !== null && this.chess.turn() === color) ms -= this.spent();
     return Math.max(0, ms);
   }
 
@@ -39,7 +42,7 @@ export class Game {
   stop(at = this.now()) {
     if (this.turnStarted === null) return;
     const c = this.chess.turn();
-    this.clocks[c] = Math.max(0, this.clocks[c] - Math.max(0, at - this.turnStarted));
+    this.clocks[c] = Math.max(0, this.clocks[c] - this.spent(at));
     this.turnStarted = null;
   }
 
@@ -139,6 +142,8 @@ export class Game {
       lastMove: this.lastMove,
       clocks: { w: this.remaining('w'), b: this.remaining('b') },
       running: this.turnStarted === null ? null : this.chess.turn(),
+      // Delay left on the running clock, so the other iPad shows the same pause.
+      delayLeft: this.turnStarted === null ? 0 : Math.max(0, this.delayMs - (this.now() - this.turnStarted)),
       paused: this.paused,
       result: this.result,
       drawOffer: this.drawOffer,
