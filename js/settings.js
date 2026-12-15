@@ -31,6 +31,24 @@ export const BOARD_THEMES = [
   { id: 'night', name: 'Night', light: '#8a93a3', dark: '#454d5c' },
   { id: 'tournament', name: 'Tournament', light: '#f4f1e1', dark: '#5b8a5e' },
   { id: 'neon', name: 'Neon', light: '#c3f0ff', dark: '#7a3cff' },
+  { id: 'cherry', name: 'Cherry', light: '#f3dcc8', dark: '#9b4a35' },
+  { id: 'slate', name: 'Slate', light: '#cfd6dd', dark: '#56677a' },
+  { id: 'lavender', name: 'Lavender', light: '#f1ecfb', dark: '#a493cf' },
+  { id: 'olive', name: 'Olive', light: '#ecebd3', dark: '#8a8c4f' },
+  { id: 'mono', name: 'Newsprint', light: '#fafafa', dark: '#b9b9b9' },
+  { id: 'teal', name: 'Teal', light: '#e0f3f1', dark: '#3f9c94' },
+];
+
+// How the squares are drawn, on top of the board colours above.
+export const BOARD_STYLES = [
+  { id: 'flat', name: 'Flat' },
+  { id: 'wood', name: 'Wood grain' },
+  { id: 'marble', name: 'Marble' },
+  { id: 'glass', name: 'Glass' },
+  { id: 'raised', name: '3D tiles' },
+  { id: 'diagram', name: 'Book diagram' },
+  { id: 'neon', name: 'Neon grid' },
+  { id: 'felt', name: 'Felt' },
 ];
 
 export const PIECE_COLORS = [
@@ -44,11 +62,22 @@ export const PIECE_COLORS = [
   { id: 'mono', name: 'Outline', w: ['#ffffff', '#000000'], b: ['#000000', '#000000'] },
 ];
 
+// Piece sets: different shapes (js/pieces.js). Piece styles below change how any set is drawn.
+export const PIECE_SETS = [
+  { id: 'classic', name: 'Classic' },
+  { id: 'geometric', name: 'Geometric' },
+  { id: 'pixel', name: 'Pixel' },
+  { id: 'letters', name: 'Letters' },
+  { id: 'tokens', name: 'Tokens' },
+  { id: 'chunky', name: 'Chunky' },
+];
+
 export const PIECE_STYLES = [
   { id: 'classic', name: 'Classic' },
   { id: 'bold', name: 'Bold' },
   { id: 'flat', name: 'Flat' },
   { id: 'shadow', name: 'Shadow' },
+  { id: 'glow', name: 'Glow' },
 ];
 
 const DEFAULTS = {
@@ -56,6 +85,13 @@ const DEFAULTS = {
   boardTheme: 'green',
   pieceColors: 'classic',
   pieceStyle: 'classic',
+  pieceSet: 'classic',
+  boardStyle: 'flat',
+  soundPack: 'classic',
+  volume: 0.8,
+  evalBar: false,
+  premoves: true,
+  teachHints: true, reviewEval: true,
   coords: true,
   legal: true,
   lastMove: true,
@@ -82,6 +118,7 @@ export function applyTheme() {
   const [bg, card, accent] = app.c;
   root.dataset.theme = app.dark ? 'dark' : 'light';
   root.dataset.pieces = prefs.pieceStyle;
+  root.dataset.boardStyle = prefs.boardStyle;
   const set = (k, v) => root.style.setProperty(k, v);
   set('--bg', bg);
   set('--card', card);
